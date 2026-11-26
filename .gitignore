@@ -147,6 +147,11 @@ share/
 *.dta
 *.ipynb
 etc/
+*.zip
+*.tar.gz
+*.tar
+*.tar.bz2
+
 
 /data/input/CleanData_LASpending.dta
 /full_replications/
