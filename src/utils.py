@@ -400,6 +400,45 @@ def recoding_and_cleaning(in_data, cpih_data):
                                    "50 - 99 hours per week": "50+",
                                    "other": np.nan,
                                    "refusal": np.nan})
+
+    data['aidhrs_recoded_5'] = (
+        data['aidhrs']
+        .str.strip()
+        .replace({
+            # low
+            "0 - 4 hours per week": "0-4",
+    
+            # mid-low
+            "5 - 9 hours per week": "5-19",
+            "10 - 19 hours per week": "5-19",
+            "10-19 hours per week": "5-19",
+    
+            # mid-high
+            "20 - 34 hours per week": "20-49",
+            "20-34 hours per week": "20-49",
+            "35 - 49 hours per week": "20-49",
+            "35-49 hours per week": "20-49",
+    
+            # split high properly
+            "50 - 99 hours per week": "50-99",
+            "50-99 hours per week": "50-99",
+            "100 or more hours per week/continuous care": "100+",
+    
+            # junk → NaN
+            "inapplicable": np.nan,
+            "proxy": np.nan,
+            "Not available for IEMB": np.nan,
+            "varies 20 hours or more": np.nan,
+            "Varies 20 hours or more": np.nan,
+            "varies under 20 hours": np.nan,
+            "Varies under 20 hours": np.nan,
+            "Other": np.nan,
+            "other": np.nan,
+            "don't know": np.nan,
+            "refusal": np.nan,
+        })
+    )
+
     data['jbstat_clean'] = data.jbstat.str.strip().str.lower()
     data['employed'] = data.jbstat_clean.replace({"paid employment(ft/pt)": "employed", # This variable encodes employed/unemployed status
                                                   "retired": "unemployed",
@@ -422,6 +461,24 @@ def recoding_and_cleaning(in_data, cpih_data):
     data['employed_num'] = data.employed.replace({"inapplicable": np.nan,
                                      'employed': 1,
                                      'unemployed': 0})
+    data['employed_3'] = data.jbstat_clean.replace({"paid employment(ft/pt)": "employed", # This variable encodes employed/unemployed status
+                                                  "retired": "unemployed",
+                       "self employed": "self-employed",
+                       "family care or home": "unemployed",
+                       "unemployed": "unemployed",
+                       "full-time student": "unemployed",
+                       "lt sick or disabled": "unemployed",
+                       "on maternity leave": "employed",
+                       "doing something else": "unemployed",
+                       "on furlough": "unemployed",
+                       "on apprenticeship": "employed",
+                       "unpaid, family business": "unemployed",
+                       "govt training scheme": "employed",
+                       "refusal": np.nan,
+                       "temporarily laid off/short term working": "unemployed",
+                       "don't know": np.nan,
+                       "missing": np.nan}
+                     )
     data['wage'] = data.paygu_dv.replace({'inapplicable': np.nan, 'proxy': np.nan, 'missing': np.nan})
     cpih_data['date'] = pd.to_datetime(cpih_data.date, format='%b-%y')
     data['istrtdaty'] = data['istrtdaty'].astype('str').replace({'inapplicable': np.nan, 'missing': np.nan, "don't know": np.nan})
@@ -439,14 +496,22 @@ def recoding_and_cleaning(in_data, cpih_data):
                                               'missing': np.nan})
     data['ind_inc_deflated'] = (data['ind_inc'] / data['cpih']) * 100
     data['wage_h_deflated'] = (data['wage_h'] / data['cpih']) * 100
+    data['wage_h_deflated'] = pd.to_numeric(data['wage_h_deflated'], errors='coerce')
     data['hh_inc'] = data.fihhmngrs_dv.replace({-9: np.nan})
     data['hh_inc_deflated'] = (data['hh_inc'] / data['cpih']) * 100
     data['log_wage_h_deflated'] = np.log(data['wage_h_deflated'])
     data.loc[data.hh_inc_deflated < 0, 'hh_inc_deflated'] = np.nan
     data.loc[data.ind_inc_deflated < 0, 'ind_inc_deflated'] = np.nan
+    data["health"] = (
+        data["health"].str.strip().str.lower().map({
+        "yes": 1,
+        "no": 0}))
 
     #trimming
-    data['hh_inc_deflated'] = trimmer(data['hh_inc_deflated'], )
+    data['hh_inc_deflated'] = trimmer(data['hh_inc_deflated'])
+    data['ieqmoecd_dv'] = data['ieqmoecd_dv'].replace({-9: np.nan})
+    data['hh_inc_deflated_raw'] = data['hh_inc_deflated'].copy()
+    data['hh_inc_deflated'] = data['hh_inc_deflated']/data['ieqmoecd_dv']
     data['ind_inc_deflated'] = trimmer(data['ind_inc_deflated'])
     data['wage_h_deflated'] = trimmer(data['wage_h_deflated'])
     data['log_wage_h_deflated'] = trimmer(data['log_wage_h_deflated'])
@@ -496,7 +561,7 @@ def isc_data_preparation(data, conditions: dict):
     treated = out[out.ever_treated].copy()
     control = out[~out.ever_treated].copy()
     control['ever_treated'] = control.groupby('pidp')['treated'].transform(any)
-    treated = treated[~(treated.consecutive_treatments < min_treat_waves)]
+    treated = treated[~(treated.years_treated < min_treat_waves)]
     treated = treated.drop(treated[(treated.year_treat_reindex < min_waves_pretreat)].index)
     return treated, control
 

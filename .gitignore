@@ -127,6 +127,7 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+.idea/
 /.idea/inspectionProfiles/profiles_settings.xml
 /.idea/.gitignore
 /.idea/misc.xml
@@ -138,17 +139,17 @@ dmypy.json
 
 #user defined
 *.csv
-*.zip
-data/
 bin/
 lib64
 pyvenv.cfg
 *~
 share/
+*.dta
+*.ipynb
 etc/
-isc_sample
-*.pkl
 
-local/*
-/.idea/costofcare.iml
-/.idea/inspectionProfiles/Project_Default.xml
+/data/input/CleanData_LASpending.dta
+/full_replications/
+
+
+/src/docs/_build/

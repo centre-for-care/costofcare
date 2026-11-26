@@ -54,9 +54,9 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
     fix_seed = int(args.seed)
-    start_val = 5
-    end_val = 500
-    num_points = 30
+    start_val = 3
+    end_val = 300
+    num_points = 20
     log_space = np.logspace(np.log2(start_val), np.log2(end_val), num=num_points, base=2)
     log_sequence = sorted(set(map(int, log_space)))
     N = []

@@ -12,6 +12,7 @@ from scipy.optimize import minimize
 from sklearn.neighbors import KDTree
 from toolz import partial
 from tqdm import tqdm
+from random import randint
 
 # Configure matplotlib
 matplotlib.use("TkAgg")
@@ -82,7 +83,7 @@ def gen_treated(mu, gamma, alpha, beta, steps, treat_time):
 
 def gen_data_mix(steps=100,
                  cases=1000,
-                 pop_n=10,
+                 pop_n=25,
                  range_treat_alpha=2,
                  range_treat_beta=5,
                  n_treat=100,
@@ -152,7 +153,7 @@ def gen_data_mix(steps=100,
     return df
 
 
-def simple_isc(data, n, t_0):
+def simple_isc(data, n, t_0, seed):
     """
     Perform simple synthetic control analysis.
     
@@ -169,77 +170,32 @@ def simple_isc(data, n, t_0):
     controls = data[control_cols]
     treated = data[treated_cols]
     errors = []
+    ids = []
     for column in treated:
         df = pd.concat([controls, treated[column]], axis=1)
         df_T0 = df.loc[:t_0, :].copy()
         Y_0 = df_T0[column].values
         kdt = KDTree(df_T0.T, leaf_size=30, metric='euclidean')
-        idx_full = kdt.query(df_T0.T, k=n, return_distance=False)
+        idx_full = kdt.query(df_T0.T, k=n+1, return_distance=False)
         idx = idx_full[-1, 1:]
         Y_i = df_T0.iloc[:, idx]
         weights = get_w(Y_i, Y_0)
         synth = controls.iloc[:, idx].dot(weights)
         rmspe = np.sqrt(np.mean((Y_0[:t_0] - synth[:t_0])**2))
         errors.append(rmspe)
+        ids.append(idx)
+    pd.DataFrame({'treated_id': treated_cols, 'pool_ids': ids}).to_csv(f'ids_{n}_{seed}_sim.csv')
     return np.mean(errors)
 
 
-
-
 def compute_rmspe(args):
-    n_treat, n = args
+    n_treat, n, seed = args
     sim_df = gen_data_mix(n_treat=n_treat, range_gamma_pop_step=100)
     start = time.time()
-    av_rmspe = simple_isc(sim_df, n, 50)
+    av_rmspe = simple_isc(sim_df, n, 50, seed)
     end = time.time()
     calc_time = end - start
     return n_treat, n, av_rmspe, calc_time
-
-
-
-#def test_fit(end_point, num_points):
-#    """
-#    Test the fit of the synthetic control model.
-#
-#    Args:
-#        endpoint (int): The stopping number for our logarithmic range
-#        num_points (int): The number of points in our list.
-#
-#    Returns:
-#        DataFrame: Results of the fit tests including RMSPE and computation time.
-#    """
-#    rmspe_list = []
-#    N = []
-#    elapsed_times = []
-#    n_treat_list = []
-#    start = 10
-#    end = end_point
-#    num_points = num_points
-#    log_space = np.logspace(np.log2(start), np.log2(end), num=num_points, base=2)
-#    log_sequence = sorted(set(map(int, log_space)))
-#
-#    n_treat_values = [25, 50, 100, 250, 500]
-#    total_iterations = len(n_treat_values) * len(log_sequence)
-#
-#    with tqdm(total=total_iterations) as pbar:
-#        for n_treat in n_treat_values:
-#            sim_df = gen_data_mix(n_treat=n_treat,
-#                                  range_gamma_pop_step=100)
-#            for n in log_sequence:
-#                n_treat_list.append(n_treat)
-#                start = time.time()
-#                av_rmspe = simple_isc(sim_df, n, 50)
-#                end = time.time()
-#                calc_time = end - start
-#                rmspe_list.append(av_rmspe)
-#                N.append(n)
-#                elapsed_times.append(calc_time)
-#                pbar.update(1)
-#
-#    return pd.DataFrame({'N': N,
-#                         'fit': rmspe_list,
-#                         'time': elapsed_times,
-#                         'n_treat': n_treat_list})
 
 
 def get_seed_list():
@@ -248,13 +204,12 @@ def get_seed_list():
         return [int(line.rstrip('\n')) for line in f]
 
 
-
 def process_single_task(args):
     n_treat, n, seed = args
     np.random.seed(seed)  # Set seed for reproducibility
     sim_df = gen_data_mix(n_treat=n_treat, range_gamma_pop_step=100)
     start = time.time()
-    av_rmspe = simple_isc(sim_df, n, 50)
+    av_rmspe = simple_isc(sim_df, n, 50, seed)
     end = time.time()
     calc_time = end - start
     return n_treat, n, av_rmspe, calc_time, seed
@@ -271,15 +226,15 @@ def test_fit(end_point, num_points):
     Returns:
         DataFrame: Results of the fit tests including RMSPE, computation time, and seed used.
     """
-    start_val = 10
+    start_val = 3
     end_val = end_point
     log_space = np.logspace(np.log2(start_val), np.log2(end_val), num=num_points, base=2)
     log_sequence = sorted(set(map(int, log_space)))
 
     seed_limit = 10
-    seed_list = get_seed_list()[:seed_limit]  # Assuming get_seed_list() returns a list of seeds
+    seed_list = [randint(10000, 100000) for i in range(10)] #get_seed_list()[:seed_limit]  # Assuming get_seed_list() returns a list of seeds
 
-    n_treat_values = [25, 50, 100, 250]
+    n_treat_values = [25]
     total_iterations = len(n_treat_values) * len(log_sequence) * len(seed_list)
 
     tasks = [(n_treat, n, seed) for seed in seed_list for n_treat in n_treat_values for n in log_sequence]
@@ -291,10 +246,10 @@ def test_fit(end_point, num_points):
                 results.append(result)
                 pbar.update()
 
-    df_results = pd.DataFrame(results, columns=['N', 'fit', 'time', 'n_treat', 'seed'])
+    df_results = pd.DataFrame(results, columns=['pop_size', 'n', 'rmse', 'time', 'seed'])
     return df_results
 
 
 if __name__ == "__main__":
-    fit_df = test_fit(1000, 50)
-    fit_df.to_csv('../data/simulation/fit_data.csv')
+    fit_df = test_fit(300, 20)
+    fit_df.to_csv('./fit_data.csv')
