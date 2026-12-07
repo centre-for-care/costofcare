@@ -102,9 +102,9 @@ def plot_variance_band(path_to_data, path_to_wvar, ax):
     sns.despine(ax=ax)
 
 
-def bootstrap_intervals(differences, iterations=1000):
+def bootstrap_intervals(differences, iterations=1000, *, seed=2021):
     """Pointwise 95% percentile intervals from resampling carers within each year."""
-    rng = np.random.default_rng(2021)
+    rng = np.random.default_rng(seed)
     intervals = []
     for _, row in differences.iterrows():
         observations = row.dropna().to_numpy()
