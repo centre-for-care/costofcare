@@ -254,16 +254,31 @@ def plot_effect(
     ax.set_ylim(y_min - 0.1 * y_range, y_max + 0.1 * y_range)
 
 
+@mpl.rc_context(
+    {
+        "font.family": "sans-serif",
+        "font.sans-serif": ["Helvetica", "Liberation Sans", "Arial", "DejaVu Sans"],
+        "font.weight": "normal",
+        "text.color": "black",
+        "axes.labelcolor": "black",
+        "axes.titlecolor": "black",
+        "axes.edgecolor": "black",
+        "xtick.color": "black",
+        "ytick.color": "black",
+        "legend.labelcolor": "black",
+        "pdf.use14corefonts": False,
+        "pdf.fonttype": 42,
+    }
+)
 def plot_EDA_figure(result, df):
     """Draw the five descriptive panels in manuscript Figure 2."""
     bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
     band_labels = ["0–4", "5–19", "20–49", "50+"]
-    band_colors = ["#24688C", "#388479", "#B58122", "#9C413B"]
+    # Original care-intensity colours and ordering in the paper's descriptive figure.
+    band_colors = ["#2b83ba", "#fdae61", "#abdda4", "#d7191c"]
     band_styles = ["-", (0, (5, 1.6)), (0, (3.1, 1.3)), "-"]
-    control_color = "#343D43"
+    control_color = "black"
     control_style = (0, (2, 1.4))
-    ink = "#21323B"
-    rule = "#AFBCC2"
 
     # Work close to the manuscript's text width so labels survive PDF scaling.
     fig = plt.figure(figsize=(7.1, 5.65), facecolor="white")
@@ -289,14 +304,13 @@ def plot_EDA_figure(result, df):
     ethnicity_ax = fig.add_subplot(groups_grid[1], sharex=sex_ax, sharey=sex_ax)
 
     for ax, letter in zip((event_ax, income_ax, age_ax, sex_ax, ethnicity_ax), "abcde"):
-        ax.set_title(f"{letter}.", loc="left", fontsize=9.9, weight="bold", color=ink, pad=6)
-        ax.tick_params(labelsize=8.1, colors=ink, width=0.65, length=2.5, pad=2)
+        ax.set_title(f"{letter}.", loc="left", fontsize=11, weight="bold", pad=6)
+        ax.tick_params(labelsize=8.1, width=0.6, length=3, direction="out", pad=2)
         ax.spines[["top", "right"]].set_visible(False)
         for side in ("left", "bottom"):
-            ax.spines[side].set(color=rule, linewidth=0.65)
+            ax.spines[side].set_linewidth(0.6)
         ax.set_axisbelow(True)
-        if ax is not income_ax:
-            ax.yaxis.grid(True, color="#DFE5E7", linewidth=0.55)
+        ax.grid(True, which="major", linestyle="--", color="#b0b0b0", alpha=0.35, linewidth=0.5)
 
     # One key serves the stacked bars and the age profiles. Only panel c has controls.
     handles = [
@@ -304,23 +318,25 @@ def plot_EDA_figure(result, df):
         for color, style in zip(band_colors, band_styles)
     ]
     handles.append(Line2D([], [], color=control_color, linestyle=control_style, linewidth=1.6))
-    fig.text(
-        0.093, 0.965, "Weekly care hours at onset", fontsize=8.7, weight="bold", color=ink, va="center"
-    )
-    fig.legend(
+    fig.text(0.093, 0.965, "Weekly care hours at onset", fontsize=8.7, va="center")
+    care_key = fig.legend(
         handles,
-        [*band_labels, "Control (c)"],
+        [*band_labels, "Control"],
         loc="center left",
         bbox_to_anchor=(0.365, 0.965),
         ncols=5,
-        frameon=False,
+        frameon=True,
+        framealpha=1.0,
+        facecolor="white",
+        edgecolor="black",
+        borderpad=0.35,
         fontsize=8.4,
         handlelength=1.5,
         handletextpad=0.4,
         columnspacing=1.2,
-        labelcolor=ink,
         borderaxespad=0,
     )
+    care_key.get_frame().set_linewidth(0.55)
 
     # In this panel the heights are sums of survey weights, in interview time.
     counts = result.loc[:, bands].sort_index()
@@ -329,7 +345,7 @@ def plot_EDA_figure(result, df):
     for band, color in zip(bands, band_colors):
         heights = counts[band].to_numpy()
         event_ax.bar(
-            positions, heights, bottom=bottom, width=0.77, color=color, edgecolor="white", linewidth=0.3
+            positions, heights, bottom=bottom, width=0.77, color=color, edgecolor="k", linewidth=0.55
         )
         bottom += heights
     event_ax.set_ylim(0, 1.14 * bottom.max())
@@ -343,8 +359,6 @@ def plot_EDA_figure(result, df):
             ha="center",
             va="bottom",
             fontsize=7.5,
-            weight="bold",
-            color=ink,
         )
     event_ax.xaxis.set_major_formatter(
         lambda x, _: f"+{int(x)}" if x > 0 else f"{int(x)}".replace("-", "−")
@@ -357,7 +371,7 @@ def plot_EDA_figure(result, df):
 
     # Each hexagon contains the unweighted number of valid income pairs.
     density_colors = mpl.colors.LinearSegmentedColormap.from_list(
-        "income_density", ["#D5E7E9", "#9BC8CE", "#529AAF", "#236485", "#15354E"]
+        "income_density", ["#deebf7", "#9ecae1", "#3288bd", "#0868ac", "#08306b"]
     )
     density = income_ax.hexbin(
         df["hh_inc_deflated_raw"],
@@ -366,16 +380,16 @@ def plot_EDA_figure(result, df):
         mincnt=1,
         cmap=density_colors,
         norm=LogNorm(),
-        edgecolors="face",
-        linewidths=0.18,
+        edgecolors=(0, 0, 0, 0.25),
+        linewidths=0.15,
     )
     colorbar = fig.colorbar(density, cax=color_ax)
     ticks = np.power(10, np.arange(0, int(np.floor(np.log10(density.get_array().max()))) + 1))
     colorbar.set_ticks(ticks, labels=[abbreviated_count(value, None) for value in ticks])
     colorbar.ax.minorticks_off()
-    colorbar.ax.tick_params(labelsize=7.4, length=2, width=0.55, pad=2, colors=ink)
-    colorbar.outline.set_visible(False)
-    colorbar.set_label("Interviews per hexagon", fontsize=7.9, labelpad=4, color=ink)
+    colorbar.ax.tick_params(labelsize=7.4, length=2, width=0.55, pad=2)
+    colorbar.outline.set_linewidth(0.5)
+    colorbar.set_label("Interviews per hexagon", fontsize=7.9, labelpad=4)
 
     income_ax.set(xlabel="Household income (£/month)", ylabel="Labour income (£/month)")
     income_ax.xaxis.set_major_locator(ticker.MaxNLocator(nbins=4))
@@ -426,20 +440,21 @@ def plot_EDA_figure(result, df):
                 linewidth=0.55,
                 label=label,
             )
-        ax.legend(
+        key = ax.legend(
             loc="upper right",
             ncols=2,
             fontsize=7.8,
             frameon=True,
             framealpha=1.0,
             facecolor="white",
-            edgecolor="none",
+            edgecolor="black",
             borderpad=0.18,
             borderaxespad=0.1,
             handlelength=0.9,
             columnspacing=0.8,
             handletextpad=0.35,
         )
+        key.get_frame().set_linewidth(0.55)
         ax.set_ylabel("Interviews")
         ax.yaxis.set_major_formatter(abbreviated_count)
     sex_ax.tick_params(axis="x", bottom=False, labelbottom=False)
@@ -448,11 +463,10 @@ def plot_EDA_figure(result, df):
     ethnicity_ax.set_xlabel("Weekly care hours at onset")
     event_ax.yaxis.set_major_formatter(abbreviated_count)
     for ax in (event_ax, income_ax, age_ax, sex_ax, ethnicity_ax):
-        ax.xaxis.label.set(size=8.5, color=ink)
-        ax.yaxis.label.set(size=8.5, color=ink)
+        ax.xaxis.label.set_size(8.5)
+        ax.yaxis.label.set_size(8.5)
 
-    with mpl.rc_context({"pdf.fonttype": 42}):
-        fig.savefig(output_dir("figures") / "eda_figure.pdf")
+    fig.savefig(output_dir("figures") / "eda_figure.pdf")
     plt.close(fig)
 
 
