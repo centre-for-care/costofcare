@@ -6,4 +6,4 @@ This repository documents our work on calcuating the cost of providing informal 
 
 The project's original code is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).
 
-The replication code adapted from Giacomo Vagni's work carries his [CC BY-NC-SA notice](replication_attempt/original/original.R). Third-party survey data and documentation are subject to their providers' terms.
+Third-party survey data and documentation are subject to their providers' terms.
