@@ -1,4 +1,3 @@
-import os
 import math
 import warnings
 import numpy as np
@@ -14,6 +13,11 @@ from matplotlib.colors import LogNorm
 import matplotlib.gridspec as gridspec
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from statsmodels.nonparametric.smoothers_lowess import lowess
+
+if __package__:
+    from .output_paths import output_dir
+else:
+    from output_paths import output_dir
 
 
 mpl.rcParams['font.family'] = 'Liberation Sans'
@@ -400,11 +404,7 @@ def plot_EDA_figure(result, df):
     ax2.xaxis.set_major_locator(ticker.MaxNLocator(5))
     ax3.xaxis.set_major_locator(ticker.MaxNLocator(5))
     sns.despine()
-    plt.savefig(os.path.join('..',
-                             'figs',
-                             'eda_figure.pdf'
-                             ),
-                bbox_inches='tight')
+    fig.savefig(output_dir('figures') / 'eda_figure.pdf', bbox_inches='tight')
 
 
 def make_weighted_intensity_table(df):
@@ -419,7 +419,7 @@ def make_weighted_intensity_table(df):
     result = pd.concat([weighted_crosstab], keys=['Freq'])
     result = result.reset_index(level=[0, 1]).drop('level_0', axis=1).set_index('reindex')
     result = result[['0-4 hours', '5-19 hours', '20-49 hours', '50+hours']]
-    result.to_csv(os.path.join(os.getcwd(), '..', 'tables', 'weighted_frequency.csv'))
+    result.to_csv(output_dir('tables') / 'weighted_frequency.csv')
     print(result)
     return result
 

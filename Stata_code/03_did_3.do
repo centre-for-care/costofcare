@@ -11,13 +11,19 @@ if "$username" == "if1mp" {
 global data 	"C:\Users\if1mp\Desktop\project2"
 global output 	"C:\Users\if1mp\Desktop\project2"
 global log 		"C:\Users\if1mp\Desktop\project2"
-global graph  	"C:\Users\if1mp\Desktop\project2"
-global table 	"C:\Users\if1mp\Desktop\project2"
 
 }
 
 
-use "$data\generated_new"
+* From outside the repository, pass its root as the first do-file argument.
+args project_root
+if "`project_root'" == "" {
+    local project_root "`c(pwd)'"
+    if !fileexists("Stata_code/analysis_paths.do") local project_root "`c(pwd)'/.."
+}
+include "`project_root'/Stata_code/analysis_paths.do"
+
+use "`data_dir'/generated_new"
 format pidp %10.0f
 duplicates tag pidp year, generate(duple)
 xtset pidp year
@@ -52,6 +58,7 @@ estat pretrend
 
 
  grc1leg  m4 m3 m2 m1, xcommon scale(0.8) legendfrom(m1) graphregion(fcolor(white))
+graph export "$graph/did_individual_income.pdf", replace
 
 
 
@@ -80,7 +87,8 @@ estat pretrend
 
 
  grc1leg  h4 h3 h2 h1, xcommon scale(0.8) legendfrom(h1) graphregion(fcolor(white))
- esttab event5 event6 event7 event8 using hh_est.rtf, replace nogaps
+graph export "$graph/did_household_income.pdf", replace
+ esttab event5 event6 event7 event8 using "$table/hh_est.rtf", replace nogaps
  
 
 
