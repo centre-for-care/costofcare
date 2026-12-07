@@ -423,7 +423,15 @@ def plot_EDA_figure(result, df):
         totals = pd.crosstab(intensity, group).reindex(index=bands, columns=levels, fill_value=0)
         # Match the blue and red bar fills in manuscript Figures 3 and 4.
         for offset, level, label, color in zip([-0.19, 0.19], levels, labels, ["#3288bd", "#d53e4f"]):
-            ax.bar(x + offset, totals[level], width=0.36, color=color, alpha=0.7, label=label)
+            ax.bar(
+                x + offset,
+                totals[level],
+                width=0.36,
+                facecolor=mpl.colors.to_rgba(color, 0.7),
+                edgecolor="k",
+                linewidth=0.55,
+                label=label,
+            )
         ax.legend(
             loc="upper right",
             ncols=2,
