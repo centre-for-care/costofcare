@@ -138,6 +138,8 @@ dmypy.json
 /src/python/test
 
 #user defined
+/output/
+/outputs/
 *.csv
 bin/
 lib64

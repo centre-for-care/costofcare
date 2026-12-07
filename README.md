@@ -4,7 +4,7 @@ This repository documents our work on calcuating the cost of providing informal 
 
 ## Analysis outputs
 
-Figures are saved in [outputs/figures](outputs/figures/) and result tables in [outputs/tables](outputs/tables/). Both paths are relative to the repository root.
+Figures are saved locally in `outputs/figures/` and result tables in `outputs/tables/`, relative to the repository root. Git ignores these directories.
 
 ## License
 
