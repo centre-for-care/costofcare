@@ -281,14 +281,14 @@ def plot_EDA_figure(result, df):
     control_style = (0, (2, 1.4))
 
     # Work close to the manuscript's text width so labels survive PDF scaling.
-    fig = plt.figure(figsize=(7.1, 5.65), facecolor="white")
+    fig = plt.figure(figsize=(7.1, 5.2), facecolor="white")
     grid = fig.add_gridspec(
         2,
         2,
         left=0.093,
         right=0.978,
-        top=0.87,
-        bottom=0.09,
+        top=0.94,
+        bottom=0.10,
         width_ratios=(1, 1.04),
         height_ratios=(1, 1.11),
         wspace=0.34,
@@ -312,40 +312,21 @@ def plot_EDA_figure(result, df):
         ax.set_axisbelow(True)
         ax.grid(True, which="major", linestyle="--", color="#b0b0b0", alpha=0.35, linewidth=0.5)
 
-    # One key serves the stacked bars and the age profiles. Only panel c has controls.
-    handles = [
-        Line2D([], [], color=color, linestyle=style, linewidth=2.5)
-        for color, style in zip(band_colors, band_styles)
-    ]
-    handles.append(Line2D([], [], color=control_color, linestyle=control_style, linewidth=1.6))
-    fig.text(0.093, 0.965, "Weekly care hours at onset", fontsize=8.7, va="center")
-    care_key = fig.legend(
-        handles,
-        [*band_labels, "Control"],
-        loc="center left",
-        bbox_to_anchor=(0.365, 0.965),
-        ncols=5,
-        frameon=True,
-        framealpha=1.0,
-        facecolor="white",
-        edgecolor="black",
-        borderpad=0.35,
-        fontsize=8.4,
-        handlelength=1.5,
-        handletextpad=0.4,
-        columnspacing=1.2,
-        borderaxespad=0,
-    )
-    care_key.get_frame().set_linewidth(0.55)
-
     # In this panel the heights are sums of survey weights, in interview time.
     counts = result.loc[:, bands].sort_index()
     positions = counts.index.to_numpy()
     bottom = np.zeros(len(counts))
-    for band, color in zip(bands, band_colors):
+    for band, color, label in zip(bands, band_colors, band_labels):
         heights = counts[band].to_numpy()
         event_ax.bar(
-            positions, heights, bottom=bottom, width=0.77, color=color, edgecolor="k", linewidth=0.55
+            positions,
+            heights,
+            bottom=bottom,
+            width=0.77,
+            color=color,
+            edgecolor=tuple(0.6 * channel for channel in mpl.colors.to_rgb(color)),
+            linewidth=0.4,
+            label=label,
         )
         bottom += heights
     event_ax.set_ylim(0, 1.14 * bottom.max())
@@ -370,15 +351,12 @@ def plot_EDA_figure(result, df):
         return f"{value / 1000:g}k" if value >= 1000 else f"{value:g}"
 
     # Each hexagon contains the unweighted number of valid income pairs.
-    density_colors = mpl.colors.LinearSegmentedColormap.from_list(
-        "income_density", ["#deebf7", "#9ecae1", "#3288bd", "#0868ac", "#08306b"]
-    )
     density = income_ax.hexbin(
         df["hh_inc_deflated_raw"],
         df["ind_inc_deflated"],
         gridsize=25,
         mincnt=1,
-        cmap=density_colors,
+        cmap="Spectral_r",
         norm=LogNorm(),
         edgecolors=(0, 0, 0, 0.25),
         linewidths=0.15,
@@ -400,18 +378,39 @@ def plot_EDA_figure(result, df):
 
     intensity = df["care_intensity_t"]
     series = [
-        (intensity.eq(band), color, style) for band, color, style in zip(bands, band_colors, band_styles)
+        (intensity.eq(band), color, style, label)
+        for band, color, style, label in zip(bands, band_colors, band_styles, band_labels)
     ]
-    series.append((df["treated_ok"].eq(0), control_color, control_style))
-    for mask, color, style in series:
+    series.append((df["treated_ok"].eq(0), control_color, control_style, "Control"))
+    for mask, color, style, label in series:
         mean_income = df.loc[mask].groupby("dvage", observed=True)["ind_inc_deflated"].mean().dropna()
         if not mean_income.empty:
             smooth = lowess(mean_income, mean_income.index, frac=0.3)
-            age_ax.plot(smooth[:, 0], smooth[:, 1], color=color, linestyle=style, linewidth=1.6)
+            age_ax.plot(
+                smooth[:, 0], smooth[:, 1], color=color, linestyle=style, linewidth=1.6, label=label
+            )
     age_ax.set(xlabel="Age (years)", ylabel="Mean labour income (£/month)")
     age_ax.xaxis.set_major_locator(ticker.MultipleLocator(10))
     age_ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5))
     age_ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
+
+    for ax, corner in ((event_ax, "upper left"), (age_ax, "upper right")):
+        key = ax.legend(
+            loc=corner,
+            title="Hours/week at onset" if ax is event_ax else "Hours/week",
+            title_fontsize=7.6,
+            fontsize=7.7,
+            handlelength=1.65,
+            handletextpad=0.5,
+            labelspacing=0.25,
+            borderpad=0.35,
+            borderaxespad=0.45,
+            facecolor="white",
+            edgecolor="black",
+            frameon=True,
+            framealpha=1,
+        )
+        key.get_frame().set_linewidth(0.55)
 
     # These are person-interview counts across observed waves. Exclude unknown categories.
     ethnicity = df["ethn_5"].map(
