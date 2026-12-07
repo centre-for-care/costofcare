@@ -138,6 +138,7 @@ dmypy.json
 /src/python/test
 
 #user defined
+/data/
 /output/
 /outputs/
 *.csv
@@ -155,7 +156,6 @@ etc/
 *.tar.bz2
 
 
-/data/input/CleanData_LASpending.dta
 /full_replications/
 
 
