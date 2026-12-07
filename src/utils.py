@@ -2,18 +2,9 @@ import glob
 import os
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
-from datetime import datetime
-from typing import List
-from operator import add
-from toolz import reduce, partial
+from toolz import partial
 from scipy.optimize import minimize
-from sklearn.neighbors import KDTree
-from multiprocessing import Pool
-from pysyncon import Dataprep, Synth, PenalizedSynth
-import random
 import warnings
-import tqdm 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 
@@ -97,14 +88,6 @@ def trimmer(x: pd.Series, lwb: float=0.0, upb: float=0.99):
     lower_bound = s.quantile(lwb)
     upper_bound = s.quantile(upb)
     return s.apply(lambda x: x if lower_bound <= x <= upper_bound else np.nan)
-
-
-def create_index(x):
-    """
-    Create relative index based on length of array.
-    """
-    y = np.arange(len(x)) + 1
-    return y - x
 
 
 def recoding_and_cleaning(in_data, cpih_data):
@@ -417,10 +400,70 @@ def recoding_and_cleaning(in_data, cpih_data):
                                    "50 - 99 hours per week": "50+",
                                    "other": np.nan,
                                    "refusal": np.nan})
+
+    data['aidhrs_recoded_5'] = (
+        data['aidhrs']
+        .str.strip()
+        .replace({
+            # low
+            "0 - 4 hours per week": "0-4",
+    
+            # mid-low
+            "5 - 9 hours per week": "5-19",
+            "10 - 19 hours per week": "5-19",
+            "10-19 hours per week": "5-19",
+    
+            # mid-high
+            "20 - 34 hours per week": "20-49",
+            "20-34 hours per week": "20-49",
+            "35 - 49 hours per week": "20-49",
+            "35-49 hours per week": "20-49",
+    
+            # split high properly
+            "50 - 99 hours per week": "50-99",
+            "50-99 hours per week": "50-99",
+            "100 or more hours per week/continuous care": "100+",
+    
+            # junk → NaN
+            "inapplicable": np.nan,
+            "proxy": np.nan,
+            "Not available for IEMB": np.nan,
+            "varies 20 hours or more": np.nan,
+            "Varies 20 hours or more": np.nan,
+            "varies under 20 hours": np.nan,
+            "Varies under 20 hours": np.nan,
+            "Other": np.nan,
+            "other": np.nan,
+            "don't know": np.nan,
+            "refusal": np.nan,
+        })
+    )
+
     data['jbstat_clean'] = data.jbstat.str.strip().str.lower()
     data['employed'] = data.jbstat_clean.replace({"paid employment(ft/pt)": "employed", # This variable encodes employed/unemployed status
                                                   "retired": "unemployed",
                        "self employed": "employed",
+                       "family care or home": "unemployed",
+                       "unemployed": "unemployed",
+                       "full-time student": "unemployed",
+                       "lt sick or disabled": "unemployed",
+                       "on maternity leave": "employed",
+                       "doing something else": "unemployed",
+                       "on furlough": "unemployed",
+                       "on apprenticeship": "employed",
+                       "unpaid, family business": "unemployed",
+                       "govt training scheme": "employed",
+                       "refusal": np.nan,
+                       "temporarily laid off/short term working": "unemployed",
+                       "don't know": np.nan,
+                       "missing": np.nan}
+                     )
+    data['employed_num'] = data.employed.replace({"inapplicable": np.nan,
+                                     'employed': 1,
+                                     'unemployed': 0})
+    data['employed_3'] = data.jbstat_clean.replace({"paid employment(ft/pt)": "employed", # This variable encodes employed/unemployed status
+                                                  "retired": "unemployed",
+                       "self employed": "self-employed",
                        "family care or home": "unemployed",
                        "unemployed": "unemployed",
                        "full-time student": "unemployed",
@@ -453,14 +496,22 @@ def recoding_and_cleaning(in_data, cpih_data):
                                               'missing': np.nan})
     data['ind_inc_deflated'] = (data['ind_inc'] / data['cpih']) * 100
     data['wage_h_deflated'] = (data['wage_h'] / data['cpih']) * 100
+    data['wage_h_deflated'] = pd.to_numeric(data['wage_h_deflated'], errors='coerce')
     data['hh_inc'] = data.fihhmngrs_dv.replace({-9: np.nan})
     data['hh_inc_deflated'] = (data['hh_inc'] / data['cpih']) * 100
     data['log_wage_h_deflated'] = np.log(data['wage_h_deflated'])
     data.loc[data.hh_inc_deflated < 0, 'hh_inc_deflated'] = np.nan
     data.loc[data.ind_inc_deflated < 0, 'ind_inc_deflated'] = np.nan
+    data["health"] = (
+        data["health"].str.strip().str.lower().map({
+        "yes": 1,
+        "no": 0}))
 
     #trimming
-    data['hh_inc_deflated'] = trimmer(data['hh_inc_deflated'], )
+    data['hh_inc_deflated'] = trimmer(data['hh_inc_deflated'])
+    data['ieqmoecd_dv'] = data['ieqmoecd_dv'].replace({-9: np.nan})
+    data['hh_inc_deflated_raw'] = data['hh_inc_deflated'].copy()
+    data['hh_inc_deflated'] = data['hh_inc_deflated']/data['ieqmoecd_dv']
     data['ind_inc_deflated'] = trimmer(data['ind_inc_deflated'])
     data['wage_h_deflated'] = trimmer(data['wage_h_deflated'])
     data['log_wage_h_deflated'] = trimmer(data['log_wage_h_deflated'])
@@ -569,168 +620,14 @@ def get_control_clean(c_data, t_data, features, target_var, weights=None):
         samples.append(out)
     return samples
 
-def sc(x, k_n, random=False):
-    data = x['data'].copy()
-    ncol = data.shape[1] - 1
-    sample_weights = x['weight'].copy()
-    data.index.names = ['var', 'year']
-    t_time = x['treat_time']
-    target_var = x['target_var']
-    data.index = data.index.map(lambda idx: (idx[0], idx[1] - t_time))
-    sample_weights.index = sample_weights.index - t_time
-    data = data.sort_index(ascending=True).copy()
-    data = data.loc[(slice(None), slice(-8, 8)), :].copy() # this limits to only -5 to 5 years
-    df_T0 = data.loc[pd.IndexSlice[:, :-1], :]
-    Y_0 = df_T0.iloc[:, 0].values
-    if ncol < k_n:
-        k_n = ncol
-    try:
-        kdt = KDTree(df_T0.T, leaf_size=30, metric='euclidean')
-    except ValueError:
-        return None
-    idx = kdt.query(df_T0.T, k=k_n, return_distance=False)[0, 1:]
-    Y_i = df_T0.iloc[:, idx].values
-    if random:
-        Y_i = df_T0.iloc[:, 1:].sample(n=k_n, axis='columns')
-        idx = Y_i.columns
-        weights = get_w(Y_i, Y_0)
-        synth = data.loc[:, idx].dot(weights).loc[target_var]
-    else:
-        weights = get_w(Y_i, Y_0)
-        synth = data.iloc[:, idx].dot(weights).loc[target_var] # synthetic control is now based on the new subset of observations
-    treated = data.iloc[:, 0].loc[target_var]
-    diff = treated - synth
-    weighted_diff = sample_weights.multiply(diff, axis=0)['weight_yearx']
-    return {
-        'synth': synth,
-        'treated': treated,
-        'diff': diff,
-        'weighted_diff': weighted_diff
-         }
-
-def isc(data_objects: list, k_n: int=500, random=False) -> dict:
-    synths = []
-    treats = []
-    diffs = []
-    weighted_diffs = []
-    with Pool() as p:
-        out = p.starmap(sc, tqdm.tqdm([(data, k_n, random) for data in data_objects]))
-    
-    for ele in out:
-        if ele is not None:
-            synths.append(ele['synth'])
-            treats.append(ele['treated'])
-            diffs.append(ele['diff'])
-            weighted_diffs.append(ele['weighted_diff'])
+def max_consecutive_treatments(group):
+    year_treated = group['year_treated'].iloc[0]
+    to_count = group[group['year'] >= year_treated]
+    to_count = to_count.sort_values(by='year')
+    count = 0
+    for row in to_count.treated:
+        if row:
+            count += 1
         else:
-            continue
-    return {'synths': synths,
-            'treats': treats,
-            'diffs': diffs,
-            'weighted_diff': weighted_diffs}
-
-
-def sc_b(data_object, penalized: bool=False, reduction: bool=False, k_n: int=500, lambda_: float=.01):
-    data = data_object['data'].copy()
-    ncol = data.shape[1] - 1
-    sample_weights = data_object['weight'].copy()
-    data.index.names = ['var', 'year']
-    t_time = data_object['treat_time']
-    target_var = data_object['target_var']
-    treated_unit = data_object['treat_id']
-    data.index = data.index.map(lambda idx: (idx[0], idx[1] - t_time))
-    sample_weights.index = sample_weights.index - t_time
-    data = data.sort_index(ascending=True).copy()
-    data = data.loc[(slice(None), slice(-8, 8)), :].copy()
-    min_year = data.index.get_level_values('year').min().astype(int)
-    if reduction:
-        if ncol < k_n:
-            k_n = ncol
-        try:
-            df_T0 = data.loc[pd.IndexSlice[:, :-1], :]
-            kdt = KDTree(df_T0.T, leaf_size=30, metric='euclidean')
-            idx = kdt.query(df_T0.T, k=k_n, return_distance=False)[0, :]
-            data = data.iloc[:, idx]
-        except ValueError:
-            return None
-    melted_df = data.reset_index().melt(id_vars=['var', 'year'], var_name='pidp')
-    pivoted_df = melted_df.pivot(index=['year', 'pidp'], columns='var', values='value').reset_index()
-    pivoted_df =pivoted_df.sort_values(by=['pidp', 'year'])
-    pivoted_df = pivoted_df.reset_index(drop=True) 
-    pivoted_df.columns.name = ''
-    controls = pivoted_df.pidp[pivoted_df.pidp!=treated_unit].unique()
-    covariates = pivoted_df.columns.to_list()
-    covariates.remove('year')
-    covariates.remove('pidp')
-    try:
-        dataprep = Dataprep(
-            foo=pivoted_df,
-            predictors=covariates,
-            predictors_op="mean",
-            time_predictors_prior=range(min_year, 0),
-            dependent=target_var,
-            unit_variable="pidp",
-            time_variable="year",
-            treatment_identifier=treated_unit,
-            controls_identifier=controls,
-            time_optimize_ssr=range(min_year, 0),
-        )
-    except ValueError:
-        return None
-    try:
-        if penalized:
-            synth = PenalizedSynth()
-            synth.fit(dataprep=dataprep, lambda_=lambda_)
-        else:
-            synth = Synth()
-            synth.fit(dataprep=dataprep)
-    except KeyError:
-        return None
-    s_cntrl = data.drop(columns=treated_unit).dot(synth.W).loc[target_var] # synthetic control is now based on the new subset of observations
-    treated = data[treated_unit].loc[target_var]
-    diff = treated - s_cntrl
-    rmse = np.sqrt(np.mean(np.square(diff[:-1])))
-    weighted_diff = sample_weights.multiply(diff, axis=0)['weight_yearx']
-    w_treated = sample_weights.multiply(treated, axis=0)['weight_yearx']
-    w_synth = sample_weights.multiply(s_cntrl, axis=0)['weight_yearx']
-    return {
-        'rmse': rmse,
-        'synth': s_cntrl,
-        'treated': treated,
-        'diff': diff,
-        'weighted_diff': weighted_diff,
-        'w_treated': w_treated,
-        'w_synth': w_synth
-         }
-
-
-def isc_b(data_objects: list, penalized: bool=False, reduction: bool=False, k_n: int=500, lambda_: float=.01) -> dict:
-    synths = []
-    treats = []
-    diffs = []
-    weighted_diffs = []
-    w_treated = []
-    w_synth = []
-    rmses = []
-    with Pool() as p:
-        out = p.starmap(sc_b, tqdm.tqdm([(data, penalized, reduction, k_n, lambda_) for data in data_objects]))
-    
-    for ele in out:
-        if ele is not None:
-            rmses.append(ele['rmse'])
-            synths.append(ele['synth'])
-            treats.append(ele['treated'])
-            diffs.append(ele['diff'])
-            weighted_diffs.append(ele['weighted_diff'])
-            w_treated.append(ele['w_treated'])
-            w_synth.append(ele['w_synth'])
-        else:
-            continue
-    return {'rmses': rmses,
-            'synths': synths,
-            'treats': treats,
-            'diffs': diffs,
-            'weighted_diff': weighted_diffs,
-            'w_treated': w_treated,
-            'w_synth': w_synth}
-
+            break
+    return [count] * len(group)  
