@@ -9,8 +9,6 @@ import matplotlib.ticker as ticker
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.colors import LogNorm
-import matplotlib.gridspec as gridspec
-from mpl_toolkits.axes_grid1 import make_axes_locatable
 from statsmodels.nonparametric.smoothers_lowess import lowess
 
 from .paths import output_dir
@@ -257,195 +255,202 @@ def plot_effect(
 
 
 def plot_EDA_figure(result, df):
-    fig = plt.figure(figsize=(14, 10.5))
-    gs = gridspec.GridSpec(8, 4, figure=fig)
+    """Draw the five descriptive panels in manuscript Figure 2."""
+    bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
+    band_labels = ["0–4", "5–19", "20–49", "50+"]
+    band_colors = ["#24688C", "#388479", "#B58122", "#9C413B"]
+    band_styles = ["-", (0, (5, 1.6)), (0, (3.1, 1.3)), "-"]
+    control_color = "#343D43"
+    control_style = (0, (2, 1.4))
+    ink = "#21323B"
+    rule = "#AFBCC2"
 
-    ax1 = fig.add_subplot(gs[:4, 0:2])
-    ax2 = fig.add_subplot(gs[:4, 2:4])
-    ax3 = fig.add_subplot(gs[4:, 0:2])
-    ax4 = fig.add_subplot(gs[4:6, 2:4])
-    ax5 = fig.add_subplot(gs[6:8, 2:4])
-
-    colors = ["#2b83ba", "#fdae61", "#abdda4", "#d7191c"]
-
-    # Figure a.
-    result.plot(kind="bar", stacked=True, edgecolor="k", ax=ax1, color=colors)
-    legend_elements1 = [
-        Patch(facecolor=colors[0], edgecolor=(0, 0, 0, 1), label=r"0-4 Hours"),
-        Patch(facecolor=colors[1], edgecolor=(0, 0, 0, 1), label=r"5-19 Hours"),
-        Patch(facecolor=colors[2], edgecolor=(0, 0, 0, 1), label=r"20-49 Hours"),
-        Patch(facecolor=colors[3], edgecolor=(0, 0, 0, 1), label=r"50+ Hours"),
-    ]
-    legend = ax1.legend(
-        handles=legend_elements1,
-        loc="upper left",
-        frameon=True,
-        fontsize=11,
-        framealpha=1,
-        facecolor="w",
-        edgecolor=(0, 0, 0, 1),
-        ncols=1,
-        title="   Care\nIntensity",
+    # Work close to the manuscript's text width so labels survive PDF scaling.
+    fig = plt.figure(figsize=(7.1, 5.65), facecolor="white")
+    grid = fig.add_gridspec(
+        2,
+        2,
+        left=0.093,
+        right=0.978,
+        top=0.87,
+        bottom=0.09,
+        width_ratios=(1, 1.04),
+        height_ratios=(1, 1.11),
+        wspace=0.34,
+        hspace=0.52,
     )
-    plt.setp(legend.get_title(), fontsize=13)
+    event_ax = fig.add_subplot(grid[0, 0])
+    income_grid = grid[0, 1].subgridspec(1, 3, width_ratios=(1, 0.045, 0.15), wspace=0.12)
+    income_ax = fig.add_subplot(income_grid[0, 0])
+    color_ax = fig.add_subplot(income_grid[0, 1])
+    age_ax = fig.add_subplot(grid[1, 0])
+    groups_grid = grid[1, 1].subgridspec(2, 1, hspace=0.50)
+    sex_ax = fig.add_subplot(groups_grid[0])
+    ethnicity_ax = fig.add_subplot(groups_grid[1], sharex=sex_ax, sharey=sex_ax)
 
-    # Figure b.
-    hb = ax2.hexbin(
-        df["hh_inc_deflated"],
+    for ax, title in [
+        (event_ax, "a.  Interviews around care onset"),
+        (income_ax, "b.  Individual and household income"),
+        (age_ax, "c.  Labour income by age"),
+        (sex_ax, "d.  Carer interviews by sex"),
+        (ethnicity_ax, "e.  Carer interviews by ethnicity"),
+    ]:
+        ax.set_title(title, loc="left", fontsize=9.9, weight="bold", color=ink, pad=6)
+        ax.tick_params(labelsize=8.1, colors=ink, width=0.65, length=2.5, pad=2)
+        ax.spines[["top", "right"]].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set(color=rule, linewidth=0.65)
+        ax.set_axisbelow(True)
+        if ax is not income_ax:
+            ax.yaxis.grid(True, color="#DFE5E7", linewidth=0.55)
+
+    # One key serves the stacked bars and the age profiles. Only panel c has controls.
+    handles = [
+        Line2D([], [], color=color, linestyle=style, linewidth=2.5)
+        for color, style in zip(band_colors, band_styles)
+    ]
+    handles.append(Line2D([], [], color=control_color, linestyle=control_style, linewidth=1.6))
+    fig.text(
+        0.093, 0.965, "Weekly care hours at onset", fontsize=8.7, weight="bold", color=ink, va="center"
+    )
+    fig.legend(
+        handles,
+        [*band_labels, "Control (c)"],
+        loc="center left",
+        bbox_to_anchor=(0.365, 0.965),
+        ncols=5,
+        frameon=False,
+        fontsize=8.4,
+        handlelength=1.5,
+        handletextpad=0.4,
+        columnspacing=1.2,
+        labelcolor=ink,
+        borderaxespad=0,
+    )
+
+    # In this panel the heights are sums of survey weights, in interview time.
+    counts = result.loc[:, bands].sort_index()
+    positions = counts.index.to_numpy()
+    bottom = np.zeros(len(counts))
+    for band, color in zip(bands, band_colors):
+        heights = counts[band].to_numpy()
+        event_ax.bar(
+            positions, heights, bottom=bottom, width=0.77, color=color, edgecolor="white", linewidth=0.3
+        )
+        bottom += heights
+    event_ax.set_ylim(0, 1.14 * bottom.max())
+    event_ax.set_xticks(positions[positions % 2 == 0])
+    if 0 in counts.index:
+        event_ax.annotate(
+            "Onset",
+            xy=(0, counts.loc[0].sum()),
+            xytext=(0, 3),
+            textcoords="offset points",
+            ha="center",
+            va="bottom",
+            fontsize=7.5,
+            weight="bold",
+            color=ink,
+        )
+    event_ax.xaxis.set_major_formatter(
+        lambda x, _: f"+{int(x)}" if x > 0 else f"{int(x)}".replace("-", "−")
+    )
+    event_ax.set(xlabel="Interview relative to care onset", ylabel="Weighted interviews")
+    event_ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5, steps=[1, 2, 4, 5, 10]))
+
+    def abbreviated_count(value, _):
+        return f"{value / 1000:g}k" if value >= 1000 else f"{value:g}"
+
+    # Each hexagon contains the unweighted number of valid income pairs.
+    density_colors = mpl.colors.LinearSegmentedColormap.from_list(
+        "income_density", ["#D5E7E9", "#9BC8CE", "#529AAF", "#236485", "#15354E"]
+    )
+    density = income_ax.hexbin(
+        df["hh_inc_deflated_raw"],
         df["ind_inc_deflated"],
-        cmap="Spectral_r",
         gridsize=25,
         mincnt=1,
-        linewidths=0.15,
-        edgecolor="k",
+        cmap=density_colors,
         norm=LogNorm(),
+        edgecolors="face",
+        linewidths=0.18,
     )
-    divider = make_axes_locatable(ax2)
-    cax = divider.append_axes("right", size="5%", pad=0.1)
-    cbar = fig.colorbar(hb, cax=cax, orientation="vertical")
-    cbar.set_label("Number of Observations", fontsize=14)  # Optional: label for colorbar
+    colorbar = fig.colorbar(density, cax=color_ax)
+    ticks = np.power(10, np.arange(0, int(np.floor(np.log10(density.get_array().max()))) + 1))
+    colorbar.set_ticks(ticks, labels=[abbreviated_count(value, None) for value in ticks])
+    colorbar.ax.minorticks_off()
+    colorbar.ax.tick_params(labelsize=7.4, length=2, width=0.55, pad=2, colors=ink)
+    colorbar.outline.set_visible(False)
+    colorbar.set_label("Interviews per hexagon", fontsize=7.9, labelpad=4, color=ink)
+
+    income_ax.set(xlabel="Household income (£/month)", ylabel="Labour income (£/month)")
+    income_ax.xaxis.set_major_locator(ticker.MaxNLocator(nbins=4))
+    income_ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5, steps=[1, 2, 4, 5, 10]))
+    income_ax.set_ylim(top=income_ax.yaxis.get_majorticklocs()[-1])
+    income_ax.xaxis.set_major_formatter(abbreviated_count)
+    income_ax.yaxis.set_major_formatter(abbreviated_count)
 
     intensity = df["care_intensity_t"]
-    bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
-    for band, color in zip([None, *bands], ["k", *colors]):
-        selected = intensity.isna() if band is None else intensity.eq(band)
-        income_by_age = (
-            df.loc[selected].groupby("dvage", observed=True)["ind_inc_deflated"].mean().dropna()
+    series = [
+        (intensity.eq(band), color, style) for band, color, style in zip(bands, band_colors, band_styles)
+    ]
+    series.append((df["treated_ok"].eq(0), control_color, control_style))
+    for mask, color, style in series:
+        mean_income = df.loc[mask].groupby("dvage", observed=True)["ind_inc_deflated"].mean().dropna()
+        if not mean_income.empty:
+            smooth = lowess(mean_income, mean_income.index, frac=0.3)
+            age_ax.plot(smooth[:, 0], smooth[:, 1], color=color, linestyle=style, linewidth=1.6)
+    age_ax.set(xlabel="Age (years)", ylabel="Mean labour income (£/month)")
+    age_ax.xaxis.set_major_locator(ticker.MultipleLocator(10))
+    age_ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=5))
+    age_ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("{x:,.0f}"))
+
+    # These are person-interview counts across observed waves. Exclude unknown categories.
+    ethnicity = df["ethn_5"].map(
+        {
+            "white": "White",
+            "asian": "Non-White",
+            "black": "Non-White",
+            "mixed": "Non-White",
+            "other": "Non-White",
+        }
+    )
+    x = np.arange(len(bands))
+    for ax, group, levels, labels in [
+        (sex_ax, df["sex"], ["female", "male"], ["Female", "Male"]),
+        (ethnicity_ax, ethnicity, ["White", "Non-White"], ["White", "Non-White"]),
+    ]:
+        totals = pd.crosstab(intensity, group).reindex(index=bands, columns=levels, fill_value=0)
+        for offset, level, label, color in zip([-0.19, 0.19], levels, labels, ["#536B77", "#B6C3C9"]):
+            ax.bar(x + offset, totals[level], width=0.36, color=color, label=label)
+        ax.legend(
+            loc="upper right",
+            ncols=2,
+            fontsize=7.8,
+            frameon=True,
+            framealpha=1.0,
+            facecolor="white",
+            edgecolor="none",
+            borderpad=0.18,
+            borderaxespad=0.1,
+            handlelength=0.9,
+            columnspacing=0.8,
+            handletextpad=0.35,
         )
-        if not income_by_age.empty:
-            smooth = lowess(income_by_age, income_by_age.index, frac=0.3)
-            ax3.plot(smooth[:, 0], smooth[:, 1], color=color)
+        ax.set_ylabel("Interviews")
+        ax.yaxis.set_major_formatter(abbreviated_count)
+    sex_ax.tick_params(axis="x", bottom=False, labelbottom=False)
+    sex_ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=3, steps=[1, 2, 4, 5, 10]))
+    ethnicity_ax.set_xticks(x, band_labels)
+    ethnicity_ax.set_xlabel("Weekly care hours at onset")
+    event_ax.yaxis.set_major_formatter(abbreviated_count)
+    for ax in (event_ax, income_ax, age_ax, sex_ax, ethnicity_ax):
+        ax.xaxis.label.set(size=8.5, color=ink)
+        ax.yaxis.label.set(size=8.5, color=ink)
 
-    legend_elements3 = [
-        Line2D([0], [0], color="k", linestyle="-", label="Control Group", lw=1.75),
-        Line2D([0], [0], color=colors[0], linestyle="-", label="0-4 Hours", lw=1.75),
-        Line2D([0], [0], color=colors[1], linestyle="-", label="5-19 Hours", lw=1.75),
-        Line2D([0], [0], color=colors[2], linestyle="-", label="20-49 Hours", lw=1.75),
-        Line2D([0], [0], color=colors[3], linestyle="-", label="50+ Hours", lw=1.75),
-    ]
-    legend = ax3.legend(
-        handles=legend_elements3,
-        loc="upper right",
-        frameon=True,
-        fontsize=11,
-        framealpha=1,
-        facecolor="w",
-        edgecolor=(0, 0, 0, 1),
-        ncols=1,
-        title="   Care\nIntensity",
-    )
-    plt.setp(legend.get_title(), fontsize=13)
-    grouped_df = df.groupby(["care_intensity_t", "sex"], observed=True).size().unstack()
-    grouped_df = grouped_df.reindex(index=bands, columns=["female", "male"], fill_value=0)
-    index = np.arange(len(grouped_df))
-    bar_width = 0.35
-    ax4.bar(
-        index - bar_width / 2,
-        grouped_df["female"],
-        bar_width,
-        label="Female",
-        color=colors[0],
-        edgecolor="k",
-    )
-    ax4.bar(
-        index + bar_width / 2,
-        grouped_df["male"],
-        bar_width,
-        label="Male",
-        color=colors[3],
-        edgecolor="k",
-    )
-    ax4.set_xticks(index)
-    ax4.set_xticklabels(["0-4 Hours", "5-19 Hours", "20-49 Hours", "50+ Hours"])
-    legend_elements4 = [
-        Patch(facecolor=colors[0], edgecolor=(0, 0, 0, 1), label=r"Female"),
-        Patch(facecolor=colors[3], edgecolor=(0, 0, 0, 1), label=r"Male"),
-    ]
-    ax4.legend(
-        handles=legend_elements4,
-        loc="upper right",
-        frameon=True,
-        fontsize=10,
-        framealpha=1,
-        facecolor="w",
-        edgecolor=(0, 0, 0, 1),
-        ncols=1,
-    )
-
-    ethnicity = np.where(df["ethn_5"] == "white", "White", "Non-White")
-    grouped_df = df.groupby(["care_intensity_t", ethnicity], observed=True).size().unstack()
-    grouped_df = grouped_df.reindex(index=bands, columns=["White", "Non-White"], fill_value=0)
-    index = np.arange(len(grouped_df))
-    bar_width = 0.35
-    ax5.bar(
-        index - bar_width / 2,
-        grouped_df["White"],
-        bar_width,
-        label="White",
-        color=colors[0],
-        edgecolor="k",
-    )
-    ax5.bar(
-        index + bar_width / 2,
-        grouped_df["Non-White"],
-        bar_width,
-        label="Non-White",
-        color=colors[3],
-        edgecolor="k",
-    )
-    ax5.set_xticks(index)
-    ax5.set_xticklabels(["0-4 Hours", "5-19 Hours", "20-49 Hours", "50+ Hours"])
-    legend_elements5 = [
-        Patch(facecolor=colors[0], edgecolor=(0, 0, 0, 1), label=r"White"),
-        Patch(facecolor=colors[3], edgecolor=(0, 0, 0, 1), label=r"Non-White"),
-    ]
-    ax5.legend(
-        handles=legend_elements5,
-        loc="upper right",
-        frameon=True,
-        fontsize=10,
-        framealpha=1,
-        facecolor="w",
-        edgecolor=(0, 0, 0, 1),
-        ncols=1,
-    )
-
-    for ax, title in zip([ax1, ax2, ax3, ax4, ax5], ["a.", "b.", "c.", "d.", "e."]):
-        ax.tick_params(width=1, length=8, axis="both", which="major", labelsize=15)
-        ax.set_title(title, loc="left", fontsize=22, y=1.025, x=-0.05)
-        ax.grid(which="major", linestyle="--", alpha=0.225)
-
-    ax1.set_xlabel("Years since care onset", fontsize=16)
-    ax3.set_xlabel("Age", fontsize=16)
-
-    ax1.set_ylabel("Frequency", fontsize=16)
-    ax4.set_ylabel("Frequency", fontsize=16)
-    ax5.set_ylabel("Frequency", fontsize=16)
-    ax2.set_ylabel("Individual Monthly Income", fontsize=16)
-    ax3.set_ylabel("Individual Monthly Income", fontsize=16)
-    ax2.set_xlabel("Household Monthly Income", fontsize=16)
-    ax1.set_xticklabels(result.index, rotation=0)
-
-    def pound_formatter(x, pos):
-        return "£{:,.1f}k".format(x / 1000)
-
-    ax3.yaxis.set_major_formatter(ticker.FuncFormatter(pound_formatter))
-    ax1.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"{x / 1000:,.0f}k"))
-    ax2.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"£{x / 1000:,.0f}k"))
-    ax2.get_xaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"£{x / 1000:,.0f}k"))
-    ax4.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"{x / 1000:,.0f}k"))
-    ax5.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"{x / 1000:,.0f}k"))
-    ax2.xaxis.set_major_locator(ticker.MaxNLocator(5))
-    ax3.xaxis.set_major_locator(ticker.MaxNLocator(5))
-
-    ax1.yaxis.set_major_locator(ticker.MaxNLocator(integer=True, nbins=5))
-    ax2.yaxis.set_major_locator(ticker.MaxNLocator(integer=True, nbins=6))
-    ax3.yaxis.set_major_locator(ticker.MaxNLocator(nbins=6))
-
-    sns.despine(fig=fig)
-    plt.tight_layout()
-    plt.subplots_adjust(wspace=0.55)
-    fig.savefig(output_dir("figures") / "eda_figure.pdf", bbox_inches="tight")
+    with mpl.rc_context({"pdf.fonttype": 42}):
+        fig.savefig(output_dir("figures") / "eda_figure.pdf")
+    plt.close(fig)
 
 
 def make_weighted_intensity_table(df):
