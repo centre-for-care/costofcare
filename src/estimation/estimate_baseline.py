@@ -10,9 +10,9 @@ source_dir = str(Path(__file__).resolve().parents[1])
 if source_dir not in sys.path:
     sys.path.insert(0, source_dir)
 
-from costofcare.paths import baseline_cohort_paths, DATA_DIR, OUTPUTS_DIR
-from costofcare.survey import load_cohort_samples
-from costofcare.synthetic_control import isc
+from shared.paths import baseline_cohort_paths, DATA_DIR, OUTPUTS_DIR
+from shared.survey import load_cohort_samples
+from shared.synthetic_control import isc
 
 
 def run_isc(clean_t, clean_c, target_var, out_suffix, k_n=10, placebo=False):

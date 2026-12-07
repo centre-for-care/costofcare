@@ -29,7 +29,7 @@ Run `python src/estimation/estimate_baseline.py` from the repository root. Use `
 | [plot_income_draws.ipynb](src/figures/plot_income_draws.ipynb) | Draws the Monte Carlo individual-income figure from the reference estimate and its corresponding draws. |
 | [describe_stata_panel.do](src/figures/describe_stata_panel.do) | Generates income profiles and the descriptive statistics table from the cleaned panel. |
 
-Figures go to `outputs/figures/` and tables to `outputs/tables/`. Git ignores the project data and generated outputs. Shared survey, estimator, plotting and path code lives in [src/costofcare/](src/costofcare/).
+Figures go to `outputs/figures/` and tables to `outputs/tables/`. Git ignores the project data and generated outputs. Shared survey, estimator, plotting and path code lives in [src/shared/](src/shared/).
 
 ## Software
 

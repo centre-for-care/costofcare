@@ -18,7 +18,7 @@ source_dir = str(Path(__file__).resolve().parents[1])
 if source_dir not in sys.path:
     sys.path.insert(0, source_dir)
 
-from costofcare.paths import output_dir
+from shared.paths import output_dir
 
 
 def argmin_w(W, Y_i, Y_0):
