@@ -29,9 +29,9 @@ def plot_trajectories(df, ax, xlabel, ylabel, title, legend=False, n_cols=1, loc
     mpl.rcParams["font.family"] = "Liberation Sans"
     ax.axvline(x=0, linestyle="--", color="k", alpha=1, linewidth=1)
     colors = ["#5e4fa2", "#9e0142", "#ffffbf"]
-    ax.plot(df[0].mean(axis=1), color=colors[0], linewidth=1.5, linestyle="-")
-    ax.plot(df[1].mean(axis=1), color=colors[1], linewidth=1.5, linestyle="--")
-    ax.fill_between(
+    control, = ax.plot(df[0].mean(axis=1), color=colors[0], linewidth=1.5, linestyle="-", label="Control")
+    treated, = ax.plot(df[1].mean(axis=1), color=colors[1], linewidth=1.5, linestyle="--", label="Treatment")
+    difference = ax.fill_between(
         df[0].index,
         y1=df[0].mean(axis=1),
         y2=df[1].mean(axis=1),
@@ -39,6 +39,7 @@ def plot_trajectories(df, ax, xlabel, ylabel, title, legend=False, n_cols=1, loc
         facecolor=(220 / 255, 220 / 255, 220 / 255, 0.15),
         linewidth=0.15,
         hatch="..",
+        label="Difference",
     )
     ax.set_title(title, loc="left", fontsize=22)
     ax.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"£{x:,.0f}"))
@@ -73,6 +74,7 @@ def plot_trajectories(df, ax, xlabel, ylabel, title, legend=False, n_cols=1, loc
             handletextpad=0.25,
             ncols=n_cols,
         )
+    return [control, treated, difference]
 
 
 def plot_variance_band(path_to_data, path_to_wvar, ax):
@@ -129,11 +131,17 @@ def plot_effect(
     n_cols=2,
     loc="lower left",
     variance_band=False,
+    intervals=None,
 ):
     differences = pd.read_csv(path_to_data, index_col=0)
     differences.index = differences.index.astype(int)
     differences = differences.sort_index().loc[-8:6]
-    ci_boots = bootstrap_intervals(differences)
+    if intervals is None:
+        ci_boots = bootstrap_intervals(differences)
+    else:
+        if not intervals.index.equals(differences.index):
+            raise ValueError(f"Published interval years differ from the estimates in {path_to_data}")
+        ci_boots = intervals
     means = differences.mean(axis=1)
 
     neg = means[means.index < 0]
@@ -150,15 +158,18 @@ def plot_effect(
         markeredgecolor="k",
         markeredgewidth=1,
         markersize=8,
+        label="Pre-treatment estimate",
     )
 
-    ax.bar(
+    pre_estimate = ax.lines[-1]
+    pre_interval = ax.bar(
         neg.index,
         neg_ci.high_ci - neg_ci.low_ci,
         bottom=neg_ci.low_ci,
         color="#3288bd",
         edgecolor="k",
         alpha=0.7,
+        label="Pre-treatment 95% CI",
     )
 
     pos.plot(
@@ -169,15 +180,18 @@ def plot_effect(
         markeredgecolor="k",
         markeredgewidth=1,
         markersize=8,
+        label="Post-treatment estimate",
     )
 
-    ax.bar(
+    post_estimate = ax.lines[-1]
+    post_interval = ax.bar(
         pos.index,
         pos_ci.high_ci - pos_ci.low_ci,
         bottom=pos_ci.low_ci,
         color="#d53e4f",
         edgecolor="k",
         alpha=0.7,
+        label="Post-treatment 95% CI",
     )
 
     ax.set_ylabel(ylabel, fontsize=15)
@@ -195,6 +209,12 @@ def plot_effect(
     ax.tick_params(axis="both", labelsize=14, rotation=0)
     sns.despine(ax=ax)
 
+    extra_handles = []
+    if variance_band:
+        extra_handles = [
+            Patch(facecolor="0.9", edgecolor="0.3", hatch="..", label="Vagni and Breen (2021) CI"),
+            Line2D([0], [0], color="#CF202A", linestyle="dotted", label="Treatment time"),
+        ]
     if legend is True:
         legend_elements1 = [
             Patch(facecolor="#3288bd", edgecolor="k", label="Pre-Treatment\n    CI (95%)", alpha=0.7),
@@ -227,15 +247,7 @@ def plot_effect(
             ),
         ]
 
-        if variance_band:
-            legend_elements1.extend(
-                [
-                    Patch(
-                        facecolor="0.9", edgecolor="0.3", hatch="..", label="Vagni and Breen (2021) CI"
-                    ),
-                    Line2D([0], [0], color="#CF202A", linestyle="dotted", label="Treatment time"),
-                ]
-            )
+        legend_elements1.extend(extra_handles)
         ax.legend(
             handles=legend_elements1,
             loc=loc,
@@ -252,6 +264,7 @@ def plot_effect(
     y_min, y_max = ax.get_ylim()
     y_range = y_max - y_min
     ax.set_ylim(y_min - 0.1 * y_range, y_max + 0.1 * y_range)
+    return [pre_estimate, pre_interval, post_estimate, post_interval, *extra_handles]
 
 
 @mpl.rc_context(
