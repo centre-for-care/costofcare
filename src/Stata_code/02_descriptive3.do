@@ -14,9 +14,10 @@ global log 		"C:\Users\if1mp\Desktop\project2"
 args project_root
 if "`project_root'" == "" {
     local project_root "`c(pwd)'"
-    if !fileexists("Stata_code/analysis_paths.do") local project_root "`c(pwd)'/.."
+    if fileexists("Stata_code/analysis_paths.do") local project_root "`c(pwd)'/.."
+    if fileexists("analysis_paths.do") local project_root "`c(pwd)'/../.."
 }
-include "`project_root'/Stata_code/analysis_paths.do"
+include "`project_root'/src/Stata_code/analysis_paths.do"
 
 use "`data_dir'/generated_new"
 
