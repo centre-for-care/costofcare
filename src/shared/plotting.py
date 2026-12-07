@@ -288,14 +288,8 @@ def plot_EDA_figure(result, df):
     sex_ax = fig.add_subplot(groups_grid[0])
     ethnicity_ax = fig.add_subplot(groups_grid[1], sharex=sex_ax, sharey=sex_ax)
 
-    for ax, title in [
-        (event_ax, "a.  Interviews around care onset"),
-        (income_ax, "b.  Individual and household income"),
-        (age_ax, "c.  Labour income by age"),
-        (sex_ax, "d.  Carer interviews by sex"),
-        (ethnicity_ax, "e.  Carer interviews by ethnicity"),
-    ]:
-        ax.set_title(title, loc="left", fontsize=9.9, weight="bold", color=ink, pad=6)
+    for ax, letter in zip((event_ax, income_ax, age_ax, sex_ax, ethnicity_ax), "abcde"):
+        ax.set_title(f"{letter}.", loc="left", fontsize=9.9, weight="bold", color=ink, pad=6)
         ax.tick_params(labelsize=8.1, colors=ink, width=0.65, length=2.5, pad=2)
         ax.spines[["top", "right"]].set_visible(False)
         for side in ("left", "bottom"):
