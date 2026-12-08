@@ -103,16 +103,17 @@ def event_table(directory, outcome):
 
 
 def income_penalty(directory, outcome, suffix):
-    """Average years equally: pre-care −8..−1, first report and subsequent years 0..6.
+    """Average event years equally within the reference and established-care windows.
 
     Positive loss means lower observed income than synthetic income. Percentages
-    use unrounded values and the observed pre-care income denominator.
+    use unrounded values. The reference includes the first report at year 0.
+    The loss covers event years +1 through +6.
     """
     observed = case_matrix(directory, "w_treats", outcome, suffix).mean(axis=1)
     synthetic = case_matrix(directory, "w_synths", outcome, suffix).mean(axis=1)
-    pre_income = observed.loc[-8:-1].mean()
-    loss = (synthetic - observed).loc[0:6].mean()
-    return {"pre_income": pre_income, "loss": loss, "penalty_pct": 100 * loss / pre_income}
+    baseline_income = observed.loc[-8:0].mean()
+    loss = (synthetic - observed).loc[1:6].mean()
+    return {"baseline_income": baseline_income, "loss": loss, "penalty_pct": 100 * loss / baseline_income}
 
 
 def penalty_table(directory, outcomes=OUTCOMES):
@@ -185,16 +186,16 @@ def render(number, frame):
         for name, records in frame.groupby("intensity", sort=False):
             if rows:
                 rows.append(r"\midrule")
-            rows.append(latex_row([HOURS[name], "Pre-care mean income",
-                                   *(pounds(x) for x in records.pre_income)]))
-            rows.append(latex_row(["", "Mean loss from onset", *(pounds(x) for x in records.loss)]))
+            rows.append(latex_row([HOURS[name], "Income through the first care report",
+                                   *(pounds(x) for x in records.baseline_income)]))
+            rows.append(latex_row(["", "Mean loss, years 1--6", *(pounds(x) for x in records.loss)]))
             rows.append(latex_row(["", "Penalty", *(f"{round(x)}\\%" for x in records.penalty_pct)]))
     else:
         group_names = {"Female": "Women", "Male": "Men", "non-White": "Non-White",
                        "Below 25": "Under 25", "25--65": "25--65", "Over 65": "Over 65"}
         for _, row in frame.iterrows():
             values = [group_names.get(row["group"], row["group"])]
-            for field in ("pre_income", "loss", "penalty_pct"):
+            for field in ("baseline_income", "loss", "penalty_pct"):
                 for band in ("high", "low"):
                     value = row[f"{field}_{band}"]
                     values.append(f"{round(value)}\\%" if field == "penalty_pct" else pounds(value))

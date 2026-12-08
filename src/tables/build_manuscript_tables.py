@@ -20,7 +20,7 @@ TABLES = {
     "S2": ("counts", "care_type", "Sample Distribution by Caregiving Type and Intensity Relative to Event Time."),
     "S3": ("event", "tab:ind_ATT", "Individual Synthetic Control---Inflation-Adjusted Individual Income."),
     "S4": ("event", "tab:hh_ATT", "Individual Synthetic Control---Inflation-Adjusted Household Income."),
-    "S5": ("penalty", "caregiving_penalty", "Pre-Care Average Income and Income Penalty from Onset."),
+    "S5": ("penalty", "caregiving_penalty", "Income Through the First Care Report and the Income Penalty in Years 1--6."),
     "S6": ("event", "tab:psm_ii", "Propensity Score Matching---Inflation-Adjusted Individual Income."),
     "S7": ("event", "tab:psm_hh2", "Propensity Score Matching---Inflation-Adjusted Household Income."),
     "S8": ("event", "tab:diff-in-diff", "Difference-in-Differences---Inflation-Adjusted Individual Income."),
@@ -36,10 +36,11 @@ TABLES = {
 
 PENALTY_NOTE = (
     "Each observed and synthetic trajectory averages the survey-weighted case values within an event year. "
-    "The pre-care baseline averages observed income over years $-8$ to $-1$. Mean monthly loss averages "
-    "synthetic minus observed income over years 0 to 6, counting the first report of care as year 0. "
+    "Income through the first care report is observed income averaged over years $-8$ to 0. "
+    "Mean monthly loss averages synthetic minus observed income over years 1 to 6 after the first report. "
+    "The transition interview (year 0) contributes only to the reference. "
     "Each event year receives equal weight. The percentage is 100 times mean loss divided by mean "
-    "pre-care income, calculated before rounding. A negative loss indicates a gain. "
+    "reference income, calculated before rounding. A negative loss indicates a gain. "
     "Amounts are in 2015 pounds."
 )
 ISC_NOTE = (

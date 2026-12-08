@@ -98,7 +98,7 @@ Weekly care hours & & Individual income & Household income \\
 \caption{@@TITLE@@}\label{@@LABEL@@}
 \begin{tabular}{lrrrrrr}
 \toprule
- & \multicolumn{2}{c}{Pre-care mean income} & \multicolumn{2}{c}{Mean loss from onset} & \multicolumn{2}{c}{Penalty}\\
+ & \multicolumn{2}{c}{\shortstack{Income through the\\first care report}} & \multicolumn{2}{c}{Mean loss, years 1--6} & \multicolumn{2}{c}{Penalty}\\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
  & HI & LI & HI & LI & HI & LI \\
 \midrule

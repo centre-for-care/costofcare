@@ -66,7 +66,7 @@ The [table builder](src/tables/build_manuscript_tables.py) writes one full-preci
 | Tables | Numerical or documentary inputs |
 | --- | --- |
 | 1, S1 | Cleaned Stata panel, the 12 UKHLS individual-response files and the original household data dictionary. The dependent-child measure uses the respondent's own children. Education groups are derived from survey qualification codes. |
-| 2, S3–S5, S11–S16 | Case-level income trajectories and gaps in `new/outputs/original_he_submission/`. Table 2 uses the seeded bootstrap from the figures. Average losses count years 0 through 6 and use observed income in years −8 through −1 as the percentage denominator. |
+| 2, S3–S5, S11–S16 | Case-level income trajectories and gaps in `new/outputs/original_he_submission/`. Table 2 uses the seeded bootstrap from the figures. Average losses use years +1 through +6 after the first report of care. The percentage denominator, income through the first care report, averages observed income from year −8 through year 0. The transition interview (year 0) contributes only to this reference. |
 | S2 | Available individual-income estimates in `new/outputs/` for each event year and care setting. |
 | S6–S10 | Matching and staggered difference-in-differences models on `data/cleaned/generated_new.dta`. The eight event-study workbooks in `data/dta/did/` also supply the comparison series in Figure S23. |
 
