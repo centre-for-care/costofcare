@@ -11,6 +11,9 @@ from statsmodels.nonparametric.smoothers_lowess import lowess
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared.paths import PROJECT_ROOT
+from shared import NEIGHBOUR_RECORDS
+from stage_3_synthetic_controls.fit_effects import DonorPanel, HOUSEHOLD, INDIVIDUAL, Model, PREDICTORS, select_panel
+from stage_3_synthetic_controls.isc_weights import _scale_predictors
 
 
 def table_stem(number):
@@ -290,9 +293,34 @@ def matching_checks(tables, models, rows):
            probabilities, probabilities == (.003, .108))
 
 
+def baseline_weight_checks(panel, primary, rows):
+    """Reconstruct the matched sets to count fits using the zero-variance rule."""
+    for outcome, expected in [(INDIVIDUAL, (511, 512)), (HOUSEHOLD, (516, 516))]:
+        model = Model("baseline", outcome, "")
+        treated, controls, bands = select_panel(panel, model)
+        roster = pd.read_csv(primary / f"treats_{model.outcome_label}_hi.csv", index_col=0, nrows=0).columns.astype(int)
+        high = treated.loc[treated.pidp.isin(bands.index[bands.eq("hi")].intersection(roster))]
+        pool = DonorPanel(controls, sorted([outcome, *PREDICTORS]))
+        equal, total = 0, 0
+        for _, case in high.groupby("pidp"):
+            case = case.dropna(subset=["year"]).sort_values("year")
+            onset = int(case.year_treated.iloc[0])
+            selected = pool.nearest(case, onset, model.window, NEIGHBOUR_RECORDS)
+            if selected is None:
+                continue
+            values, events = selected
+            means = values[:, :, events < 0].mean(axis=2).T
+            equal += _scale_predictors(means[:, 1:], means[:, 0]) is None
+            total += 1
+        pool.available.cache_clear()
+        pool.predictors.cache_clear()
+        record(rows, "Baseline synthetic controls", f"{outcome}, 50+ hours: equal-weight rule / fitted carers",
+               f"{equal}/{total}", (equal, total) == expected and total == len(roster))
+
+
 def cohort_checks(data, tables, rows):
-    columns = ["pidp", "date", "year", "wave", "year_treated", "ever_treated",
-               "ind_inc_deflated", "aidhrs_recoded_4", "ethn_5", "sex_recoded"]
+    columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
+               INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", *PREDICTORS]
     panel = pd.read_parquet(data / "prepared/interviews.parquet", columns=columns)
     panel["pidp"] = pd.to_numeric(panel.pidp, errors="raise")
     dates = tuple(panel.date.agg(["min", "max"]).dt.strftime("%Y-%m"))
@@ -302,6 +330,7 @@ def cohort_checks(data, tables, rows):
            and set(panel.wave) == set(range(1, 13)))
     additional = data / "estimates/additional"
     primary = data / "estimates/primary"
+    baseline_weight_checks(panel, primary, rows)
 
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)
