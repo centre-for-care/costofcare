@@ -26,7 +26,8 @@ import pandas as pd
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from stage_3_synthetic_controls.fit_effects import DonorPanel, INDIVIDUAL, Model, PREDICTORS, fitted_weights, select_panel
+from stage_3_synthetic_controls.fit_effects import DonorPanel, INDIVIDUAL, Model, PREDICTORS, select_panel
+from stage_3_synthetic_controls.isc_lib import fitted_weights
 from shared import NEIGHBOUR_RECORDS
 
 
@@ -155,8 +156,10 @@ def fit_draws(pool, weights, schedules, assignments, multiplicity):
             members = np.column_stack([targets[part], neighbours[part]])
             means = pre_means[np.searchsorted(eligible, members)]
             w = np.full((len(members), len(DONORS)), 1 / len(DONORS))
-            # Same uniform-weight solution and penalized solver as the baseline.
-            for i in np.flatnonzero(np.ptp(means, axis=1).min(axis=1) > 0):
+            # A shared zero or one gives the baseline solver a predictor with
+            # exactly zero sample SD. Fit all other sets with the same solver.
+            constant_indicator = (means == 0).all(axis=1) | (means == 1).all(axis=1)
+            for i in np.flatnonzero(~constant_indicator.any(axis=1)):
                 w[i] = fitted_weights(means[i].T, DONORS, 0)
             data = pool.data[members[:, :, None], INCOME, year_idx]
             synthetic = (w[:, None, :] @ data[:, 1:, :])[:, 0, :]

@@ -1,0 +1,59 @@
+"""Regression cases from Daniel Valdenegro's sc at project commit 396536b."""
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from src.stage_3_synthetic_controls.isc_lib import isc, sc
+
+
+class IndividualSyntheticControlTest(unittest.TestCase):
+    def setUp(self):
+        years = [2012, 2014, 2015, 2017]
+        index = pd.MultiIndex.from_product([["age", "income"], years], names=["var", "year"])
+        histories = pd.DataFrame({
+            20: [42, 44, 45, 47, 9, 13, 17, 22],
+            11: [36, 38, 39, 41, 1, 6, 6, 5],
+            33: [50, 52, 53, 55, 11, 14, 15, 11],
+            44: [41, 43, 44, 46, 14, 18, 19, 30],
+        }, index=index, dtype=float)
+        weights = pd.DataFrame({"weight_yearx": [1.0, 1.5, 2.0, 2.5]}, index=years)
+        self.sample = {"data": histories, "weight": weights, "treat_id": 20,
+                       "treat_time": 2015, "target_var": "income"}
+
+    def test_daniels_weights_and_donor_resamples(self):
+        # The archived code used np.random.seed(2021) for this comparison.
+        # Check both trajectories and the variance across its 50 donor refits.
+        expected = {
+            False: ([8.98370644, 13.01434255, 13.69507993, 16.53453085],
+                    [1.88776004, 1.56060899, 1.78888469, 29.92151254]),
+            True: ([9.01103874, 13.04188586, 13.72429194, 16.61196308],
+                   [4.96240101, 4.83745643, 5.47008045, 44.05615425]),
+        }
+        for penalized, (trajectory, variance) in expected.items():
+            with self.subTest(penalized=penalized):
+                fit = sc(self.sample, penalized=penalized, rng=np.random.RandomState(2021))
+                self.assertEqual(fit["synth"].index.tolist(), [-3, -1, 0, 2])
+                np.testing.assert_allclose(fit["synth"], trajectory, rtol=0, atol=1e-5)
+                np.testing.assert_allclose(fit["boots_var"], variance, rtol=0, atol=1e-5)
+
+    def test_constant_predictor_and_placebos(self):
+        self.sample["data"].loc["age", :] = 40.0
+        fit = sc(self.sample, penalized=True, placebo=True, rng=np.random.RandomState(2021))
+        np.testing.assert_allclose(fit["w_diff"], [1/3, 0.5, 22/3, 50/3], rtol=0, atol=1e-12)
+        np.testing.assert_allclose(fit["placebos"], 0, rtol=0, atol=1e-12)
+
+    def test_seeded_batch_uses_the_paper_draws(self):
+        result = isc([self.sample], penalized=True, reduction=True, k_n=10, seed=2021)
+        rng = np.random.default_rng(np.random.SeedSequence([2021, self.sample["treat_id"]]))
+        case = sc(self.sample, penalized=True, reduction=True, k_n=10, rng=rng)
+        pd.testing.assert_series_equal(result["boots_vars"][0], case["boots_var"])
+
+    def test_missing_outcomes_at_observed_interviews(self):
+        # Daniel's public entry point also accepts manually constructed donor panels.
+        self.sample["data"].loc[("income", 2015), 20] = np.nan
+        self.sample["data"].loc[("income", 2017), 11] = np.nan
+        fit = sc(self.sample, penalized=True, lambda_=0.25, placebo=True, rng=np.random.RandomState(2021))
+        np.testing.assert_allclose(fit["diff"].loc[[0, 2]], [np.nan, 5.01538328], rtol=0, atol=1e-5)
+        np.testing.assert_allclose(fit["boots_var"].loc[[0, 2]], [np.nan, 56.09824206], rtol=0, atol=1e-5)
+        np.testing.assert_allclose(fit["placebos"].loc[[0, 2]], [26.66666667, 1.67948606], rtol=0, atol=1e-5)

@@ -18,12 +18,11 @@ import sys
 
 import numpy as np
 import pandas as pd
-from pysyncon import PenalizedSynth, Synth
-from sklearn.neighbors import KDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from shared import NEIGHBOUR_RECORDS
 from shared.paths import PROJECT_ROOT
+from stage_3_synthetic_controls.isc_lib import SERIES, fit_case, fitted_weights, nearest_controls
 
 
 INDIVIDUAL = "ind_inc_deflated"
@@ -44,7 +43,6 @@ PREDICTORS = ("dvage", "mastat_recoded", "sex_recoded", "employed_num", "hhsize"
 FOUR_BANDS = {"0-4": "li", "5-19": "mli", "20-49": "mhi", "50+": "hi"}
 FAMILIES = ("baseline", "sex", "ethnicity", "age", "pooled", "upper_hours",
             "setting", "employment", "health", "equivalised")
-SERIES = ("treats", "synths", "diffs", "w_treats", "w_synths", "w_diffs")
 
 
 @dataclass(frozen=True)
@@ -219,77 +217,12 @@ class DonorPanel:
         calendar = self.year_index.get_indexer(years)
         x = self.predictors(tuple(years), tuple(years[pre]))
         target = data[:, pre].ravel()
-        # Pysyncon's original KDTree includes the carer. Thus k=10 ordinarily
-        # selects the carer and nine donors. Around exact ties its ordering matters.
-        k = min(limit, len(ids))
-        diff = x - target
-        distances = np.einsum("ij,ij->i", diff, diff)
-        threshold = np.partition(np.r_[0., distances], k - 1)[k - 1]
-        nearby = np.flatnonzero(distances <= threshold)
-        if len(nearby) + 1 != k:
-            tree = KDTree(np.vstack([target, x]), leaf_size=30, metric="euclidean")
-            selection = tree.query(target[None, :], k=k, return_distance=False)[0]
-            if 0 not in selection:
-                return None
-            nearby = np.sort(selection[selection != 0] - 1)
+        nearby = nearest_controls(x, target, limit)
+        if nearby is None:
+            return None
         selected = self.data[ids[nearby]][:, :, calendar]
         values = np.concatenate([data[None, :, :], selected])
         return values[:, :, eligible_years], years[eligible_years] - onset
-
-
-def fitted_weights(means, donors, treated):
-    x0 = means[:, donors]
-    x1 = means[:, treated]
-    # A constant predictor has zero sample deviation in pysyncon's scaling.
-    # The SLSQP fit returns its initial uniform weights in that case.
-    if np.any(np.ptp(np.column_stack([x0, x1]), axis=1) == 0):
-        return np.full(len(donors), 1 / len(donors))
-    model = PenalizedSynth()
-    f = pd.DataFrame(x0, columns=range(len(donors)))
-    model.fit(X0=f, X1=pd.Series(x1, name="treated"), lambda_=0.01)
-    return model.W
-
-
-def fit_case(values, events, weight, target_index, placebo, draws, rng, *, unpenalized=False):
-    n = len(values)
-    donors = np.arange(1, n)
-    means = values[:, :, events < 0].mean(axis=2).T
-    y = values[:, target_index, :]
-    def synthetic(treated, donors):
-        if not unpenalized:
-            return y[donors].T @ fitted_weights(means, donors, treated)
-        if np.any(np.ptp(means[:, np.r_[donors, treated]], axis=1) == 0):
-            # The unpenalized helper also retains its initial equal weights when
-            # scaling a constant predictor. This avoids redundant nested iterations.
-            return y[donors].T @ np.full(len(donors), 1 / len(donors))
-        # Choose predictor weights to minimize the pre-care outcome prediction error.
-        # This is the coauthor's S19 Synth call with the same predictor and outcome matrices.
-        model = Synth()
-        cols = range(len(donors))
-        model.fit(X0=pd.DataFrame(means[:, donors], columns=cols),
-                  X1=pd.Series(means[:, treated], name="treated"),
-                  Z0=pd.DataFrame(y[donors][:, events < 0].T, columns=cols),
-                  Z1=pd.Series(y[treated, events < 0], name="treated"))
-        return y[donors].T @ model.W
-
-    synth = synthetic(0, donors)
-    treated = y[0]
-    diff = treated - synth
-    out = dict(zip(SERIES, (treated, synth, diff, treated*weight, synth*weight, diff*weight), strict=True))
-    if draws:
-        resamples = rng.choice(donors, size=(draws, len(donors)), replace=True)
-        if np.any(np.ptp(means, axis=1) == 0):
-            # A predictor constant across this matched set stays constant in
-            # every resample. fitted_weights therefore returns uniform weights.
-            uniform = np.full(len(donors), 1 / len(donors))
-            draws_y = y[resamples].transpose(0, 2, 1) @ uniform
-        else:
-            draws_y = [synthetic(0, sample) for sample in resamples]
-        out["boots_vars"] = np.var(draws_y, axis=0, ddof=1)
-    if placebo:
-        gaps = [y[t] - synthetic(t, np.delete(np.arange(n), t)) for t in range(n)]
-        out["placebo_avs"] = np.mean(gaps, axis=0) * weight
-    return out
 
 
 def write_fits(destination, outcome, suffix, records):
