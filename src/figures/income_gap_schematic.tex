@@ -29,7 +29,8 @@
 ]
 % Panel (a): the event-year index is shared by the carer and her eligible donors.
 \node[panel] at (0,8.44) {a.};
-\draw[guide] (0,8.13) -- (16.22,8.13);
+\coordinate (tableRight) at (16.22,8.13);
+\draw[guide] (0,8.13) -- (tableRight);
 \foreach \year in {2011,2017}{
     \pgfmathsetmacro{\waveX}{3.30+(\year-2010)*1.23}
     \fill[iscUnused] (\waveX-.47,5.07) rectangle (\waveX+.47,7.95);
@@ -95,12 +96,13 @@
 % Panel (c): lines connect observed waves; shaded waves have no markers.
 \node[panel] at (6.90,3.92) {c.};
 \draw[guide] (6.90,3.64) -- (16.22,3.64);
-\begin{scope}[shift={(7.64,.47)},x=.635cm,y=1cm]
+\begin{scope}[shift={(7.64,.47)},x=.83cm,y=1cm]
     \begin{scope}[shift={(5,0)}]
         \foreach \event in {-4,2}
             \fill[iscUnused] (\event-.29,.10) rectangle (\event+.29,2.56);
-        \draw[draw=iscMuted,line width=.5pt] (-5.32,2.56) -- (-5.32,.10) -- (5.34,.10);
-        \node[rotate=90] at (-5.87,1.31) {Monthly income};
+        \coordinate (axisBase) at (-5.32,.10);
+        \draw[draw=iscMuted,line width=.5pt] (-5.32,2.56) -- (axisBase) -- (axisBase -| tableRight);
+        \node[rotate=90] at (-5.68,1.31) {Monthly income};
         \draw[draw=iscMuted,densely dotted,line width=.65pt] (0,.10) -- (0,2.64);
         \draw[guide] (-5,2.59) -- (-5,2.67) -- (-.22,2.67);
         \draw[guide] (.22,2.67) -- (5,2.67) -- (5,2.59);
@@ -127,9 +129,9 @@
             \node[carer,minimum size=3pt] at (obs\event) {};
         }
         \draw[draw=iscInk,-{Latex[length=1.4mm]},line width=.65pt] (4,2.03) -- (4,1.00);
-        \node[leftlabel] at (4.25,1.54) {Gap < 0};
-        \node[leftlabel] at (5.30,2.23) {Weighted donors};
-        \node[leftlabel] at (5.30,1.02) {Carer};
+        \node[anchor=east] at (3.78,1.54) {Gap < 0};
+        \node[anchor=east] at (4.84,2.39) {Weighted donors};
+        \node[anchor=east] at (4.98,.70) {Carer};
         \node at (0,-.54) {Years from first report of care};
     \end{scope}
 \end{scope}
