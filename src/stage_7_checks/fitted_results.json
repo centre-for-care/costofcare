@@ -1,0 +1,34 @@
+{
+  "estimates/primary": {
+    "files": 356,
+    "sha256": "52dbce054ff90474468e62b1832eef42c6586c351dbd56a0da661ee256ff026c"
+  },
+  "estimates/additional": {
+    "files": 246,
+    "sha256": "69e19f873b441df2f4536a98374f48d505194063e66e66cf2fc0ac24bd99584e"
+  },
+  "models/did": {
+    "files": 10,
+    "sha256": "70f26f7aeb6231f85069797c12398d916fa98ab11c374aa3774a411552c42308"
+  },
+  "profiles/baseline": {
+    "files": 6,
+    "sha256": "2b2265c29bc69c39b59242d4aecc062914357cc9361bbea03cc30aef8c3903d9"
+  },
+  "profiles/simulation/longsim": {
+    "files": 21,
+    "sha256": "3859c39de492f35a3948491ba78c27ea8fd594b894f65b65f3f23cff6c9c00b0"
+  },
+  "draws": {
+    "files": 502,
+    "sha256": "8efb5af6a46dcbbe02cc8d8de2cf0651864d1241b68ced680cc14c263668e072"
+  },
+  "models/psm": {
+    "files": 2,
+    "sha256": "8c4a8f039a783cd6a1e36c1f29919f802b3badf3938f7d37d974830c919805f9"
+  },
+  "models/diagnostics": {
+    "files": 1,
+    "sha256": "f6a8321eb6f92b48cccb3d83a1fd344c450775969b3f19aecfa7ec2672e63bbe"
+  }
+}

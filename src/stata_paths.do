@@ -1,8 +1,11 @@
-* Included by the analysis do-files after they identify the repository root.
+* Included by the optional Stata analyses after they identify the repository root.
 local data_dir "$data"
 if "`data_dir'" == "" local data_dir "`project_root'/data/cleaned"
-local figures_dir "`project_root'/outputs/figures"
-local tables_dir "`project_root'/outputs/tables"
+local panel_file "`data_dir'/generated_new.dta"
+if "$data" == "" & fileexists("`project_root'/outputs/refit/data/cleaned/generated_new.dta") {
+    local panel_file "`project_root'/outputs/refit/data/cleaned/generated_new.dta"
+}
+local validation_dir "`project_root'/outputs/estimates/stata"
 capture mkdir "`project_root'/outputs"
-capture mkdir "`figures_dir'"
-capture mkdir "`tables_dir'"
+capture mkdir "`project_root'/outputs/estimates"
+capture mkdir "`validation_dir'"

@@ -1,4 +1,4 @@
-# Python 3.12. Exact numerical and plotting environment used for the paper rebuild.
+# Python 3.12 numerical analysis and plotting environment.
 numpy==2.5.4
 pandas==2.3.3
 scipy==1.16.2
@@ -26,3 +26,8 @@ threadpoolctl==3.6.0
 cloudpickle==3.1.2
 pytz==2025.2
 tzdata==2025.2
+
+# Execute the two output notebooks using this environment's Python kernel.
+ipykernel==7.0.1
+nbclient==0.10.2
+nbformat==5.10.4

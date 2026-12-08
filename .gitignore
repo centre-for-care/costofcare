@@ -144,6 +144,7 @@ dmypy.json
 /new/
 /results/
 /paper-inputs/
+/.analysis-*/
 /output/
 /outputs/
 *.csv

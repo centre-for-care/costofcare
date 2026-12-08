@@ -1,0 +1,11 @@
+# Draw the figures
+
+The figure notebook contains a caption-titled section for each of the four main and 23 supplementary figures. The cell beneath each heading draws that figure, writes its PDF and displays a preview of the saved file. Shared plotting functions and the TikZ source appear before the main figures. [Figure notebook](make_figures.ipynb) · [Survey frequencies](../stage_1_eda/README.md)
+
+After running the estimation stages, run the notebook cells in order. The defaults are `outputs/refit/` for fitted inputs, `outputs/figures/` for PDFs and `outputs/estimates/` for the numerical series. To select three figures, run `python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures 2 3 S18` from the repository root. Stage 1 supplies `weighted_frequency.csv` for Figure 2. Poppler’s `pdftoppm` renders inline previews when installed; otherwise the notebook embeds the PDF itself.
+
+After a full run, open `outputs/estimates/notebooks/make_figures.ipynb` to browse the completed sections, or `outputs/estimates/notebooks/make_tables.ipynb` to browse the tables. Look up a figure in `outputs/estimates/figure_data_index.csv` to locate its intermediate files. Each figure writes to `outputs/estimates/figure_N/` or `outputs/estimates/si_figure_N/`, matching its PDF name.
+
+- Figure 1 saves its standalone TikZ source as `schematic.tex`. Figure 2 saves interview counts, income hexagons and smoothed age profiles, including the bin centres in `income_hexagons.csv` and the observed and smoothed incomes in `age_income.csv`.
+- For an income-effect panel, `panel_a.csv` contains the estimate and confidence limits by event year. `panel_a_bootstrap.parquet` contains the 1,000 resampled means for each observed year. A trajectory panel instead records the observed and synthetic income series in its CSV. Its input paths identify case-level files under `outputs/refit/`.
+- Figure S1 saves observed and simulated model fit and donor reuse by pool size. Figure S18 saves all 500 draws in `placebo_trajectories.csv`, alongside the envelope bounds and a membership flag for each draw. Figure S23’s `event_studies.csv` contains the Stata estimates, standard errors and plotted bounds. [Figure data guide](../../docs/analysis.md#figure-data)
