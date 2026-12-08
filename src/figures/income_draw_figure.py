@@ -68,7 +68,7 @@ def draw_income_draws(reference_file, draw_directory, destination, *, show=False
                       ['Estimated income effect', f'{coverage} envelope · {inside.sum()} draws'],
                       handler_map={markers: HandlerTuple(ndivide=None, pad=.06),
                                    band_and_draw: HandlerTuple(ndivide=1)},
-                      loc='lower left', bbox_to_anchor=(.10, 1.035), ncols=1, frameon=False,
+                      loc='lower center', bbox_to_anchor=(.5, 1.035), ncols=1, frameon=False,
                       borderaxespad=0, borderpad=0, handlelength=2.35, handletextpad=.6,
                       labelspacing=.35)
             ax.set_title(letter, loc='left', y=1.08, pad=5)
