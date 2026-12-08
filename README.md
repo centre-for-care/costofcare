@@ -1,6 +1,13 @@
 # Cost of Care
 
+[![Paper on arXiv](https://img.shields.io/badge/arXiv-2411.10314-B31B1B)](https://arxiv.org/abs/2411.10314)
+[![Python 3](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)](#software)
+[![Stata](https://img.shields.io/badge/Language-Stata-1A476F)](#software)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue)](LICENSE)
+
 This project extends the Individual Synthetic Control Method of [Vagni and Breen (2021)](https://academic.oup.com/esr/article/37/5/834/6325498) to estimate how providing informal care affects individual and household income using the UK Household Longitudinal Study (UKHLS). For each carer, we first select non-carers with similar income and characteristics before care begins, then fit synthetic control weights using those selected donors. [Original method implementation](https://github.com/giacomovagni/IndividualSyntheticControl)
+
+<img src="assets/figure-1.png" width="760" alt="Figure 1. Survey waves are aligned to the first report of care. The ten closest donors are selected and weighted to match the carer’s pre-care income. The post-onset gap compares the carer’s income with that of the weighted donors." />
 
 ## Prepare the data
 
