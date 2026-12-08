@@ -50,7 +50,6 @@ A standard run covers seven stages with seven scripts and two notebooks. Stage 4
 | `outputs/estimates/notebooks/` | Executed `make_figures.ipynb` and `make_tables.ipynb` with inline outputs from the full run. |
 | `outputs/refit/` | Private survey panel, case-level fitted values, comparison-model exports and simulation draws. |
 | `outputs/logs/` | Private progress logs, timestamped in UTC. |
-| `outputs/stata-ado/` | Verified Stata packages used in the local analysis. |
 
 ### Figure data
 
@@ -98,32 +97,17 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 
 The reference environment is x86-64 Linux with Python 3.12.7, licensed Stata 19.5 Basic (IC, 21 May 2025), Bash, `flock` and pdfLaTeX. Figure 1 uses the standalone class, PGF/TikZ and the PSNFSS Helvetica metrics. The reference TeX engine is pdfTeX 1.40.28 (TeX Live 2025). Matplotlib uses the regular and bold Liberation Sans fonts supplied with the project. The numerical libraries run with one thread per Python process. The reference NumPy and SciPy wheels use the Haswell OpenBLAS kernels on x86-64-v3 CPUs. [Python requirements](../requirements.txt) · [Fonts and licence](../assets/fonts/)
 
-A first run creates `.venv/` with Python 3.12 and installs the packages pinned in `requirements.txt`. To use an existing environment, pass `--python /path/to/python`. For offline installation, supply compatible Python wheels and the pinned Stata ado files.
+A first run creates `.venv/` with Python 3.12 and installs the packages pinned in `requirements.txt`. To use an existing environment, pass `--python /path/to/python`. For an offline Python installation, supply compatible wheels. The checkout includes all 19 Stata ado files.
 
 ```bash
 COSTOFCARE_STATA_OFFLINE=1 PIP_NO_INDEX=1 PIP_FIND_LINKS=/path/to/wheels \
-    ./run.sh --stata /path/to/stata --ado-dir /path/to/verified/ado
+    ./run.sh --stata /path/to/stata
 ```
 
 ### Stata packages
 
-The analysis requires licensed Stata 19 or later. The wrapper locates the executable on the search path or in standard installation directories. Use `--stata /path/to/stata` (`STATA_BIN`) or `--ado-dir /path/to/ado` (`COSTOFCARE_ADO_DIR`) to select specific installations. It verifies all 19 pinned ado files against the package manifest, using matching installed packages or pinned upstream downloads. The reference versions are `psmatch2` 4.0.12, `pstest` 4.2.2, `csdid` 1.73, `drdid` 1.71, `csdid_estat` 1.61 and `rbounds` 1.1.6. The default uses up to four concurrent single-processor Stata jobs, subject to available CPU cores. To use one at a time, pass `--stata-workers 1` or set `COSTOFCARE_STATA_WORKERS=1`. [Stata environment](../src/stage_2_comparisons/stata_environment.py) · [Ado checksums](../src/stage_2_comparisons/stata_ado.sha256)
+The analysis requires licensed Stata 19 or later. The runner locates Stata on the search path or in standard installation directories. To select an executable, pass `--stata /path/to/stata` or set `STATA_BIN`. Stata loads its 19 user-written commands from `src/stage_2_comparisons/ado/`. The runner verifies their SHA-256 checksums and checks the paths Stata resolves. A fresh checkout includes the commands for offline use. [Bundled packages, authors and licences](../src/stage_2_comparisons/ado/) · [Ado checksums](../src/stage_2_comparisons/stata_ado.sha256)
 
-To prepare Stata’s package directories manually, run the following from Stata. The commands install the pinned `csdid` and `drdid` revisions and the SSC release of `rbounds`. The three matching-package files go into Stata’s personal directory. The wrapper verifies their bytes on the next run.
+The reference versions include `psmatch2` 4.0.12, `pstest` 4.2.2, `csdid` 1.73, `drdid` 1.71, `csdid_estat` 1.61 and `rbounds` 1.1.6. If a bundled file is missing, the helper can restore the pinned version from `--ado-dir DIR` (`COSTOFCARE_ADO_DIR`), installed packages or an upstream download. Set `COSTOFCARE_STATA_OFFLINE=1` to disable downloads. [Stata environment](../src/stage_2_comparisons/stata_environment.py)
 
-```stata
-local stpackages "https://raw.githubusercontent.com/friosavila/stpackages/0178ff87d7c55eb12c61c38d26bbd1123e83b081"
-net install drdid, from("`stpackages'") replace
-net install csdid, from("`stpackages'") replace
-ssc install rbounds, replace
-
-local matching "https://raw.githubusercontent.com/eleuven/psmatch2/5fb06d14a027789563d6796f3fdd521809b7a10c"
-local personal : sysdir PERSONAL
-capture mkdir "`personal'"
-foreach command in psmatch2 pstest psgraph {
-    copy "`matching'/`command'.ado" "`personal'`command'.ado", replace
-}
-which psmatch2
-which pstest
-which rbounds
-```
+The default uses up to four concurrent single-processor Stata jobs, subject to available CPU cores. To use one at a time, pass `--stata-workers 1` or set `COSTOFCARE_STATA_WORKERS=1`.

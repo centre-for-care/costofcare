@@ -1,0 +1,2 @@
+# Preserve upstream Stata source bytes for the SHA-256 checks on every platform.
+/src/stage_2_comparisons/ado/*.ado -text -whitespace

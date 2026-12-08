@@ -8,7 +8,8 @@ set seed 2021
 set sortseed 2021
 args root destination ado_dir classifier
 if "`classifier'" == "" local classifier "`root'/src/stage_0_preprocess/classify_education.do"
-if "`ado_dir'" != "" adopath ++ "`ado_dir'"
+if "`ado_dir'" == "" local ado_dir "`root'/src/stage_2_comparisons/ado"
+adopath ++ "`ado_dir'"
 foreach command in psmatch2 pstest rbounds {
     which `command'
 }

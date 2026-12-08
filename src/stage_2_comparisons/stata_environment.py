@@ -1,4 +1,4 @@
-"""Find licensed Stata and install the checksummed ado files required for the comparison models."""
+"""Find licensed Stata and verify the bundled ado files for the comparison models."""
 import argparse
 from hashlib import sha256
 import os
@@ -13,7 +13,7 @@ from urllib.request import urlopen
 
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_CACHE = HERE.parents[1] / "outputs/stata-ado"
+BUNDLED_ADO = HERE / "ado"
 STPACKAGES = "https://raw.githubusercontent.com/friosavila/stpackages/0178ff87d7c55eb12c61c38d26bbd1123e83b081"
 MATCHING = "https://raw.githubusercontent.com/eleuven/psmatch2/5fb06d14a027789563d6796f3fdd521809b7a10c"
 SOURCES = {"psmatch2": MATCHING, "csdid": f"{STPACKAGES}/csdid", "drdid": f"{STPACKAGES}/drdid",
@@ -85,7 +85,7 @@ def worker_count(value=None):
 
 
 def resolve_stata_environment(stata=None, ado_dir=None, *, cache=None, offline=False):
-    cache = Path(cache or DEFAULT_CACHE).resolve()
+    cache = Path(cache or BUNDLED_ADO).resolve()
     supplied = ado_dir or os.environ.get("COSTOFCARE_ADO_DIR")
     source = Path(supplied).expanduser().resolve() if supplied else None
     if source is not None and not source.is_dir():
@@ -107,7 +107,8 @@ def resolve_stata_environment(stata=None, ado_dir=None, *, cache=None, offline=F
         raise ValueError("Install licensed Stata 19 or later, or set STATA_BIN to its executable. " + " ".join(problems))
 
     print(f"Licensed Stata {version}: {binary}", file=sys.stderr, flush=True)
-    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not cache.is_dir():
+        cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     unexpected = {path.name for path in cache.glob("*.ado")} - manifest.keys()
     if unexpected:
         raise ValueError(f"Unregistered ado commands in {cache}: {', '.join(sorted(unexpected))}")
@@ -116,7 +117,12 @@ def resolve_stata_environment(stata=None, ado_dir=None, *, cache=None, offline=F
         dest = cache / name
         if dest.is_file() and not dest.is_symlink() and sha256(dest.read_bytes()).hexdigest() == digest:
             continue
+        if cache == BUNDLED_ADO and (dest.exists() or dest.is_symlink()):
+            raise ValueError(f"Bundled Stata command differs from its pinned version: {dest}. "
+                             "Review the change or restore the file from Git.")
         choices = [source / name, source / name[0] / name, source / package / name] if source else []
+        if cache != BUNDLED_ADO:
+            choices.append(BUNDLED_ADO / name)
         if name in installed:
             choices.append(installed[name])
         data = None
@@ -157,7 +163,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stata")
     parser.add_argument("--ado-dir", type=Path)
-    parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
+    parser.add_argument("--cache", type=Path, help="Prepare a separate directory of verified ado files")
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--workers", type=int)
     args = parser.parse_args()

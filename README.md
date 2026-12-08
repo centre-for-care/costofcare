@@ -46,7 +46,7 @@ We define year 0 as the interview when care is first reported. The main income p
 
 ## Software
 
-Python 3.12 fits the individual synthetic controls, runs the simulations and produces the figures and tables. Licensed Stata 19 or later fits propensity-score matches and group-time difference-in-differences, assesses post-match covariate balance and calculates Rosenbaum bounds. The first run creates a project-local `.venv`, installs the pinned Python dependencies and prepares the verified Stata ado files. Figure 1 uses pdfLaTeX with TikZ, `standalone` and the Helvetica TeX packages. [Software setup and offline use](docs/analysis.md#software) · [Python requirements](requirements.txt)
+Python 3.12 fits the individual synthetic controls, runs the simulations and produces the figures and tables. Licensed Stata 19 or later fits propensity-score matches and group-time difference-in-differences, assesses post-match covariate balance and calculates Rosenbaum bounds. The first run creates a project-local `.venv` and installs the pinned Python dependencies. Stata loads its 19 verified commands directly from the checkout. Figure 1 uses pdfLaTeX with TikZ, `standalone` and the Helvetica TeX packages. [Stata commands](src/stage_2_comparisons/ado/) · [Software setup and offline use](docs/analysis.md#software) · [Python requirements](requirements.txt)
 
 ## License
 

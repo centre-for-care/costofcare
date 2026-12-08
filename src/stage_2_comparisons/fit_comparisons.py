@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from stage_2_comparisons.stata_environment import stata_scratch
+from stage_2_comparisons.stata_environment import resolve_stata_environment, stata_scratch
 
 
 def refresh_inputs(root, model_inputs, stata=None, ado_dir=None, *, workers=1, diagnostics=False, did_only=False):
@@ -23,13 +23,14 @@ def refresh_inputs(root, model_inputs, stata=None, ado_dir=None, *, workers=1, d
     root = Path(root).resolve()
     model_inputs = Path(model_inputs)
     model_inputs.mkdir(parents=True, exist_ok=True)
-    binary = stata or os.environ.get("STATA_BIN") or shutil.which("stata") or shutil.which("stata-se")
-    if not binary:
-        raise FileNotFoundError("Set STATA_BIN to a licensed Stata executable to refit the comparison tables.")
+    binary = stata or os.environ.get("STATA_BIN")
+    addon = ado_dir or os.environ.get("COSTOFCARE_ADO_DIR")
+    if not binary or not addon:
+        binary, bundled = resolve_stata_environment(binary, addon)
+        addon = addon or bundled
     if os.path.sep in str(binary):
         binary = Path(binary).expanduser().resolve()
-    addon = ado_dir or os.environ.get("COSTOFCARE_ADO_DIR")
-    addon = str(Path(addon).expanduser().resolve()) if addon else ""
+    addon = str(Path(addon).expanduser().resolve())
     with TemporaryDirectory(dir=model_inputs) as temporary:
         stage = Path(temporary).resolve()
         script = stage / "estimate_comparisons.do"

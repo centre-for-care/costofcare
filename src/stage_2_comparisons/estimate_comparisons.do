@@ -10,7 +10,8 @@ set sortseed 2021
 args project_root output_dir method income ado_dir group_only classifier
 if "`classifier'" == "" local classifier "`project_root'/src/stage_0_preprocess/classify_education.do"
 if !inlist("`method'", "psm", "did") | !inlist("`income'", "ind", "hh") exit 198
-if "`ado_dir'" != "" adopath ++ "`ado_dir'"
+if "`ado_dir'" == "" local ado_dir "`project_root'/src/stage_2_comparisons/ado"
+adopath ++ "`ado_dir'"
 if "`method'" == "did" & "`income'" == "ind" & "`group_only'" == "4" {
     tempname versions
     file open `versions' using "`output_dir'/stata_versions.txt", write text replace

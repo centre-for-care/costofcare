@@ -11,7 +11,7 @@ Usage: ./run.sh [--inputs DIR] [--python EXECUTABLE] [--stata EXECUTABLE]
   --inputs DIR         Project containing the 25 raw inputs under data/ (default: this checkout).
   --python EXECUTABLE  Use an existing, pinned Python 3.12 environment.
   --stata EXECUTABLE   Licensed Stata 19+ (default: STATA_BIN or local installation).
-  --ado-dir DIR        Offline source of pinned commands (default: COSTOFCARE_ADO_DIR).
+  --ado-dir DIR        Optional source for restoring missing ado files (COSTOFCARE_ADO_DIR).
   --stata-workers N    Concurrent one-core Stata jobs (default: COSTOFCARE_STATA_WORKERS
                        or up to four available CPU cores).
   --check              Compare the completed analysis with the reference outputs.
@@ -19,7 +19,7 @@ Usage: ./run.sh [--inputs DIR] [--python EXECUTABLE] [--stata EXECUTABLE]
 
 The default creates .venv/ with Python 3.12 and installs requirements.txt on first use.
 For an offline install, set PIP_NO_INDEX=1 and PIP_FIND_LINKS=/path/to/wheels.
-Stata packages are verified in outputs/stata-ado/; COSTOFCARE_STATA_OFFLINE=1 disables downloads.
+Stata loads its verified commands from src/stage_2_comparisons/ado/ in the checkout.
 Each run writes a private timestamped log under outputs/logs/. Successful runs replace
 the figures/, tables/, estimates/ and private refit/ directories inside outputs/.
 HELP
