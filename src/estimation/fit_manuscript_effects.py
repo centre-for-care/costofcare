@@ -3,9 +3,11 @@
 Run all tasks with --family all, or select one family at a time. Point estimates
 are fitted before interval and plotting scripts run. The original within-carer
 donor draws were unseeded. --seed controls new draws for the variance estimates.
-The care-setting and employment families fit gross household income. The original
-household definitions used for Figures S5, S6 and S20 and the distinct
-reference run for Figure S18 remain unverified.
+For S3, S4 and S8 the household outcome is gross income and eligibility requires
+complete equivalised income histories. S5 and S6 use net incomes. S20 fits
+equivalised net household income by employment status at interview, including
+health and using an eight-year window on each side of onset. Historical donor
+fits still differ for a small number of cases.
 """
 import argparse
 from dataclasses import dataclass
@@ -26,12 +28,14 @@ INDIVIDUAL = "ind_inc_deflated"
 HOUSEHOLD = "hh_inc_deflated_raw"
 EQUIVALISED = "hh_inc_deflated"
 SHARE = "inc_share"
+NET_HOUSEHOLD = "hh_inc_net_deflated"
+NET_EQUIVALISED = "hh_inc_net_oecd_deflated"
 # Diagnostic names distinguish these files from the manuscript's historical matrices.
 HOUSEHOLD_VARIANTS = {
     "gross": (HOUSEHOLD, "hh_inc_gross_deflated"),
-    "net": ("hh_inc_net_deflated", "hh_inc_net_deflated"),
+    "net": (NET_HOUSEHOLD, NET_HOUSEHOLD),
     "gross-oecd": (HOUSEHOLD, "hh_inc_gross_oecd_deflated"),
-    "net-oecd": ("hh_inc_net_deflated", "hh_inc_net_oecd_deflated"),
+    "net-oecd": (NET_HOUSEHOLD, NET_EQUIVALISED),
 }
 PREDICTORS = ("dvage", "mastat_recoded", "sex_recoded", "employed_num", "hhsize",
               "asian", "black", "mixed", "other", "low", "middle")
@@ -52,15 +56,34 @@ class Model:
         return self.family in ("baseline", "sex", "ethnicity", "age")
 
     @property
+    def household_employment(self):
+        return self.family == "employment" and self.outcome == HOUSEHOLD
+
+    @property
     def source_outcome(self):
-        if self.family == "setting" and self.outcome == INDIVIDUAL:
-            # Matched directly to the raw fimnnet_dv responses in both setting panels.
-            return "ind_inc_net_deflated"
+        if self.family == "setting":
+            if self.outcome == INDIVIDUAL:
+                return "ind_inc_net_deflated"
+            if self.outcome == HOUSEHOLD:
+                return NET_HOUSEHOLD
+        if self.household_employment:
+            return NET_EQUIVALISED
         return self.outcome
 
     @property
+    def household_eligibility_field(self):
+        if self.outcome == HOUSEHOLD:
+            if self.family in ("pooled", "upper_hours", "health"):
+                return EQUIVALISED
+            if self.family == "setting":
+                return "ieqmoecd_dv"
+        return None
+
+    @property
     def archived_outcome(self):
-        return EQUIVALISED if self.primary and self.outcome == HOUSEHOLD else self.outcome
+        if self.household_employment or (self.primary and self.outcome == HOUSEHOLD):
+            return EQUIVALISED
+        return self.outcome
 
     @property
     def window(self):
@@ -81,15 +104,17 @@ def models():
                 yield Model(family, outcome, label)
 
 
-def employment_cohorts(treated, controls, group):
-    """Replicate the three pre-care interview definition in the preparation notebook."""
+def employment_cohorts(treated, controls, group, *, by_interview=False):
+    """Select stable pre-care groups, or stratify observations by interview status for S20."""
+    label = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}[group]
+    if by_interview:
+        return treated.loc[treated.employed_3.eq(label)], controls.loc[controls.employed_3.eq(label)]
     pre = treated.loc[treated.reindex_year.lt(0)].sort_values(
         ["pidp", "reindex_year"], ascending=[True, False]
     ).groupby("pidp", sort=False).head(3)
     grouped = pre.groupby("pidp", sort=False)
     stable = grouped.size().eq(3) & grouped.employed_3.nunique().eq(1)
     pre = pre.loc[pre.pidp.isin(stable.index[stable])]
-    label = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}[group]
     last_pre = pre.drop_duplicates("pidp")
     ids = last_pre.loc[last_pre.employed_3.eq(label), "pidp"]
     windows = set(pre.groupby("pidp").year.agg(frozenset))
@@ -104,7 +129,13 @@ def employment_cohorts(treated, controls, group):
 
 
 def select_panel(data, model):
-    present = data[model.source_outcome].notna().groupby(data.pidp).all()
+    observed = data[model.source_outcome].notna()
+    eligibility_field = model.household_eligibility_field
+    if eligibility_field == "ieqmoecd_dv":
+        observed &= data[eligibility_field].gt(0).fillna(False)
+    elif eligibility_field is not None:
+        observed &= data[eligibility_field].notna()
+    present = observed.groupby(data.pidp).all()
     eligible = data.loc[data.pidp.isin(present.index[present])]
     treated = eligible.loc[eligible.ever_treated.eq(1) & eligible.year_treat_reindex.ge(3)]
     controls = eligible.loc[eligible.ever_treated.eq(0)]
@@ -249,13 +280,20 @@ def write_fits(destination, outcome, suffix, records):
         frame.to_csv(destination / f"{key}_{outcome}_{suffix}.csv")
 
 
-def fit_model(data, model, output, seed, draws):
+def fit_model(data, model, output, seed, draws, *, employment_by_interview=False):
     treated, controls, bands = select_panel(data, model)
     if treated.empty or controls.empty:
         raise ValueError(f"No eligible carer/donor cohort for {model.family}, {model.source_outcome}."
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
-    features = sorted([model.source_outcome, *(p for p in PREDICTORS if p not in omit)] + (["health"] if model.family == "health" else []))
+    if model.family == "employment" and model.outcome == INDIVIDUAL:
+        omit = {"employed_num"}
+    employment_by_interview = employment_by_interview or model.household_employment
+    predictors = [p for p in PREDICTORS if p not in omit]
+    if model.family == "health" or employment_by_interview:
+        predictors.append("health")
+    window = 8 if employment_by_interview else model.window
+    features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
     records = {}
     by_employment_band = ("high", "low") if model.family == "employment" else (None,)
@@ -263,14 +301,14 @@ def fit_model(data, model, output, seed, draws):
         cases, donor_rows = treated, controls
         if employment_band:
             cases = cases.loc[cases.pidp.isin(bands.index[bands.eq(employment_band)])]
-            cases, donor_rows = employment_cohorts(cases, controls, model.subgroup)
+            cases, donor_rows = employment_cohorts(cases, controls, model.subgroup, by_interview=employment_by_interview)
         pool = DonorPanel(donor_rows, features)
         for i,(pid, case) in enumerate(cases.groupby("pidp", sort=False)):
             case = case.dropna(subset=["year"]).sort_values("year")
             if len(case) < 5:
                 continue
             onset = int(case.year_treated.iloc[0])
-            selection = pool.nearest(case, onset, model.window, 10)
+            selection = pool.nearest(case, onset, window, 10)
             if selection is None:
                 continue
             values, events = selection
@@ -309,6 +347,10 @@ def main():
                              "Gross/net use separately CPIH-deflated and trimmed fihhmngrs_dv/fihhmnnet1_dv. "
                              "The OECD variants divide afterwards by positive ieqmoecd_dv without a second trim. "
                              "Writes under household-variants/FAMILY/VARIANT/ within the output directory.")
+    parser.add_argument("--employment-by-interview", action="store_true",
+                        help="For a household employment variant, group carer and donor interviews by their "
+                             "current employment status, include health and fit within eight years of onset "
+                             "as in S20. Writes to a separate by-interview subdirectory.")
     parser.add_argument("--donor-draws", type=int, choices=(0,50), default=50,
                         help="Use 0 for point estimates and placebos only, or 50 for newly seeded donor variance estimates")
     args = parser.parse_args()
@@ -317,36 +359,46 @@ def main():
     if not selected:
         parser.error("No such family/outcome combination")
     variant = args.household_variant
+    if args.employment_by_interview and (args.family != "employment" or not variant):
+        parser.error("--employment-by-interview requires --family employment and --household-variant.")
+    transformed_outcome = None
     if variant:
         if args.family not in ("setting", "employment") or args.outcome not in (None, HOUSEHOLD):
             parser.error("--household-variant requires --family setting or employment and selects household income.")
-        base_outcome, diagnostic_outcome = HOUSEHOLD_VARIANTS[variant]
-        selected = [Model(m.family, diagnostic_outcome, m.subgroup) for m in selected if m.outcome == HOUSEHOLD]
+        base_outcome, transformed_outcome = HOUSEHOLD_VARIANTS[variant]
+        equivalise = variant.endswith("-oecd")
+        selected = [Model(m.family, transformed_outcome, m.subgroup) for m in selected if m.outcome == HOUSEHOLD]
+    elif any(m.household_employment for m in selected):
+        base_outcome, transformed_outcome = NET_HOUSEHOLD, NET_EQUIVALISED
+        equivalise = True
     outcomes = {m.source_outcome for m in selected}
-    input_outcomes = outcomes
-    if variant:
+    input_outcomes = outcomes.copy()
+    if transformed_outcome:
         import pyarrow.parquet as pq
 
-        equivalise = variant.endswith("-oecd")
-        input_outcomes = {base_outcome, "ieqmoecd_dv"} if equivalise else {base_outcome}
-        absent = input_outcomes.difference(pq.read_schema(panel).names)
+        ingredients = {base_outcome, "ieqmoecd_dv"} if equivalise else {base_outcome}
+        input_outcomes.discard(transformed_outcome)
+        input_outcomes.update(ingredients)
+        absent = ingredients.difference(pq.read_schema(panel).names)
         if absent:
-            parser.error(f"{variant} requires prepared panel fields {', '.join(sorted(absent))}. "
+            parser.error(f"{transformed_outcome} requires prepared panel fields {', '.join(sorted(absent))}. "
                          "Rebuild the panel with the matching gross/net survey income and OECD scale for an OECD variant.")
+    eligibility_fields = {m.household_eligibility_field for m in selected if m.household_eligibility_field}
     columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
                "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
-               "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes}
+               "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes,
+               *eligibility_fields}
     data = pd.read_parquet(panel, columns=sorted(columns)).rename(columns={"reindex": "reindex_year"})
-    if variant:
-        nominal_field = "fihhmnnet1_dv" if base_outcome == "hh_inc_net_deflated" else "fihhmngrs_dv"
+    if transformed_outcome:
+        nominal_field = "fihhmnnet1_dv" if base_outcome == NET_HOUSEHOLD else "fihhmngrs_dv"
         values = pd.to_numeric(data[base_outcome], errors="raise")
         if equivalise:
             scale = pd.to_numeric(data["ieqmoecd_dv"], errors="raise")
             values = values.div(scale.where(scale.gt(0)))
         if not values.notna().any():
             needed = nominal_field + (" and a positive ieqmoecd_dv in the same interview" if equivalise else "")
-            parser.error(f"No observed {variant} household incomes in {panel}; requires {needed}. No estimates were written.")
-        data[diagnostic_outcome] = values
+            parser.error(f"No observed values for {transformed_outcome} in {panel}; requires {needed}. No estimates were written.")
+        data[transformed_outcome] = values
     unavailable = sorted(outcome for outcome in outcomes if not data[outcome].notna().any())
     if unavailable:
         message = f"No observed values for {', '.join(unavailable)} in {panel}."
@@ -363,8 +415,11 @@ def main():
     destination = args.output_dir or args.root / "outputs/refit/estimates"
     if variant:
         destination = destination / "household-variants" / args.family / variant
+        if args.employment_by_interview:
+            destination = destination / "by-interview"
     for m in selected:
-        print(m, fit_model(data, m, destination, args.seed, args.donor_draws), flush=True)
+        print(m, fit_model(data, m, destination, args.seed, args.donor_draws,
+                           employment_by_interview=args.employment_by_interview), flush=True)
 
 
 if __name__ == "__main__":

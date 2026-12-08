@@ -139,12 +139,13 @@ def inspect_inputs(args):
                       "individual_or_CPIH_discrepancies": failed,
                       "historical_random_draws": "Original Monte Carlo assignments and donor-bootstrap RNG state unverified",
                       "historical_reference_fits": {
-                          "S3/S4/S8": "Household alternative-run eligibility and donor pools unverified",
-                          "S5/S6": "Original household outcome and exact care-setting fits unverified",
+                          "S3/S4/S8": "November 2022 household refits with complete equivalised income histories verified to the published penny",
+                          "S5/S6": "Net personal and household outcomes and household sample recovered; some individual synthetic fits still differ",
                           "S18": "Exact reference fit and random treatment assignments unverified",
-                          "S19/S20": "Original employment cohorts and donors unverified; household outcome also unresolved",
+                          "S19": "All six pre-care employment samples recovered; historical synthetic donor fits still differ",
+                          "S20": "All interview-status samples, whole-pound estimates and confidence limits reproduced using health and equivalised net household income; small discrepancies remain for low-intensity employed carers",
                       },
-                      "historical_simulation": "S1 needs the historical simulated populations or Python random states",
+                      "historical_simulation": "S1 needs the simulated populations or Python random states for 190 pool-size/trial jobs (19 donor-pool sizes and ten trial labels)",
                       "historical_timings": "S1 elapsed times are measurements of the original machine"}, indent=2))
     if household["missing_files"] or household["file_or_release_discrepancies"] or failed:
         raise SystemExit(1)

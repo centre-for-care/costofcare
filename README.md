@@ -38,7 +38,7 @@ For a private transfer between authorised users, `python src/reproduce.py pack -
 
 ## Refit the analysis
 
-An exact historical refit needs the household waves from the same UKHLS edition and the historical donor selection and random draws described in the [reproduction audit](docs/reproduction.md). To use separately obtained waves, place all twelve files in one private subfolder of `data/household_responses/`. Run the raw-input checker to see which directory, file dates and fields it finds. Supply `--household-dir` to select a specific release.
+Use the November 2022 household and individual waves for survey refits. The [reproduction audit](docs/reproduction.md#files-and-run-records-still-needed-for-an-exact-historical-refit) lists the historical donor selections, simulation records and numerical settings still needed to recover every original estimate. To use separately obtained waves, place all twelve files in one private subfolder of `data/household_responses/`. Run the raw-input checker to see which directory, file dates and fields it finds. Supply `--household-dir` to select a specific release.
 
 ```bash
 python src/reproduce.py check-inputs --mode raw
