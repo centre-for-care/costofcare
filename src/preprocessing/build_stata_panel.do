@@ -65,14 +65,7 @@ rename x3 level_3
 rename x4 level_4
 rename x5 level_5
 rename x6 level_6
-
-tab edu_3, gen(y)
-rename y1 lower_education
-rename y2 intermediate_education
-rename y3 advanced_education
-encode edu_3, gen(education3)
-label define education 1"lower" 2 "intermediate" 3 "advanced"
-label values education3 education
+include "`project_root'/src/preprocessing/classify_education.do"
 
 *sex
 rename sex_recoded male
@@ -137,14 +130,7 @@ rename x3 level_3
 rename x4 level_4
 rename x5 level_5
 rename x6 level_6
-
-tab edu_3, gen(y)
-rename y1 lower_education
-rename y2 intermediate_education
-rename y3 advanced_education
-encode edu_3, gen(education3)
-label define education 1"lower" 2 "intermediate" 3 "advanced"
-label values education3 education
+include "`project_root'/src/preprocessing/classify_education.do"
 
 *sex
 rename sex_recoded male

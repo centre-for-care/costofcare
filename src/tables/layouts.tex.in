@@ -1,0 +1,109 @@
+%% layout descriptive
+\begin{table}[!t]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+& 0--4 h & 5--19 h & 20--49 h & 50+ h & Control \\
+@@ROWS@@
+\bottomrule
+\end{tabular}
+\caption{\textbf{@@TITLE@@} @@NOTE@@}
+\label{@@LABEL@@}
+\end{table}
+%% layout year_three
+\begin{table}[!t]
+\centering
+\begin{small}
+\begin{tabular}{llcccrrr}
+\toprule
+Outcome & Weekly care hours & Sex & Ethnicity & Age & $ATT_{t+3}$ & Lower CI & Upper CI \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular}
+\caption{\textbf{@@TITLE@@} @@NOTE@@}
+\label{@@LABEL@@}
+\end{small}
+\end{table}
+%% layout dictionary
+\begin{longtable}{|>{\raggedright\arraybackslash}p{3cm}|>{\raggedright\arraybackslash}p{12cm}|}
+\caption{@@TITLE@@}\label{@@LABEL@@}\\
+\hline
+\textbf{Variable} & \textbf{Description} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Variable} & \textbf{Description} \\
+\hline
+\endhead
+@@ROWS@@
+\end{longtable}
+%% layout counts
+\begin{table}[ht]
+\centering
+\caption{@@TITLE@@}\label{@@LABEL@@}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Baseline} & \multicolumn{2}{c}{Outside household} & \multicolumn{2}{c}{Inside household} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Event year & 20+ h & $<$20 h & 20+ h & $<$20 h & 20+ h & $<$20 h \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular*}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize @@NOTE@@\end{minipage}
+\end{table}
+%% layout event
+\begin{table}[htbp]
+\centering
+\caption{@@TITLE@@}\label{@@LABEL@@}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Event year & 0--4 h & 5--19 h & 20--49 h & 50+ h \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular*}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize @@NOTE@@\end{minipage}
+\end{table}
+%% layout penalty
+\begin{table}[htbp]
+\centering
+\caption{@@TITLE@@}\label{@@LABEL@@}
+\begin{tabular}{llrr}
+\toprule
+Weekly care hours & & Individual income & Household income \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize @@NOTE@@\end{minipage}
+\end{table}
+%% layout pretrends
+\begin{table}[htbp]
+\centering
+\caption{@@TITLE@@}\label{@@LABEL@@}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Individual Income} & \textbf{$\chi^2$} & \textbf{$p$-value} \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize @@NOTE@@\end{minipage}
+\end{table}
+%% layout subgroups
+\begin{table}[htbp]
+\centering
+\caption{@@TITLE@@}\label{@@LABEL@@}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Pre-care mean income} & \multicolumn{2}{c}{Mean loss from onset} & \multicolumn{2}{c}{Penalty}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+ & HI & LI & HI & LI & HI & LI \\
+\midrule
+@@ROWS@@
+\bottomrule
+\end{tabular}
+\par\smallskip\begin{minipage}{\linewidth}\footnotesize @@NOTE@@\end{minipage}
+\end{table}

@@ -27,7 +27,7 @@ Run `python src/estimation/estimate_baseline.py` from the repository root. Use `
 | [plot_survey_and_did.ipynb](src/figures/plot_survey_and_did.ipynb) | Uses the cleaned panel for the survey figure and weighted frequency table, and the exported workbooks in `data/dta/did/` and `data/dta/sdid/` for the two event-study figures. |
 | [plot_donor_pool_diagnostics.ipynb](src/figures/plot_donor_pool_diagnostics.ipynb) | Draws empirical and simulated diagnostics from the profiling results, with support for archived runs in `data/logsearch/`. |
 | [plot_income_draws.ipynb](src/figures/plot_income_draws.ipynb) | Draws the Monte Carlo individual-income figure from the reference estimate and its corresponding draws. |
-| [describe_stata_panel.do](src/figures/describe_stata_panel.do) | Generates income profiles and the descriptive statistics table from the cleaned panel. |
+| [describe_stata_panel.do](src/figures/describe_stata_panel.do) | Generates income profiles and a descriptive summary from the cleaned panel. The full manuscript table also uses the raw wave files. |
 
 The following commands rebuild the manuscript's synthetic-control effect figures from numerical analysis outputs. Run them from the repository root with the private estimate CSVs in the directories shown.
 
@@ -45,6 +45,23 @@ The commands write PDFs to `outputs/figures/` and numerical estimates, sample co
 For the six manuscript figures showing observed and synthetic income trajectories (S2, S10, S12, S14, S21 and S22), set `results_dir = root / "new" / "outputs" / "original_he_submission"` in the synthetic-control plotting notebook. The archived treated and synthetic series in this directory reproduce the published lines.
 
 Figures go to `outputs/figures/` and tables to `outputs/tables/`. Git ignores the project data and generated outputs. Shared survey, estimator, plotting and path code lives in [src/shared/](src/shared/).
+
+## Rebuild the manuscript tables
+
+Run the following command from the repository root to rebuild Tables 1–2 and S1–S16. A fresh fit requires a licensed Stata installation with `psmatch2`, `csdid` and `drdid`. Pass `--stata /path/to/stata` and `--ado-dir /path/to/ado` when these are outside the standard search paths.
+
+```bash
+python src/tables/build_manuscript_tables.py --refit-stata
+```
+
+The [table builder](src/tables/build_manuscript_tables.py) writes one full-precision CSV and one LaTeX table per table number to `outputs/tables/manuscript/`. Run the command without `--refit-stata` to reuse the numerical model exports in `outputs/tables/model_inputs/`. To compare the results with the 18 inline tables in a manuscript, add `--check-manuscript /path/to/main.tex`. To replace those tables in an up-to-date local manuscript, use `--update-manuscript /path/to/main.tex`.
+
+| Tables | Numerical or documentary inputs |
+| --- | --- |
+| 1, S1 | Cleaned Stata panel, the 12 UKHLS individual-response files and the original household data dictionary. The dependent-child measure uses the respondent's own children. Education groups are derived from survey qualification codes. |
+| 2, S3–S5, S11–S16 | Case-level income trajectories and gaps in `new/outputs/original_he_submission/`. Table 2 uses the seeded bootstrap from the figures. Average losses count years 0 through 6 and use observed income in years −8 through −1 as the percentage denominator. |
+| S2 | Available individual-income estimates in `new/outputs/` for each event year and care setting. |
+| S6–S10 | Matching and staggered difference-in-differences models on `data/cleaned/generated_new.dta`. The eight event-study workbooks in `data/dta/did/` also supply the comparison series in Figure S23. |
 
 ## Software
 

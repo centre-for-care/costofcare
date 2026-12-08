@@ -10,6 +10,8 @@ if "`project_root'" == "" {
 include "`project_root'/src/stata_paths.do"
 
 use "`data_dir'/generated_new.dta", clear
+* Derive the original low and intermediate predictors explicitly on either panel version.
+include "`project_root'/src/preprocessing/classify_education.do"
 
 keep pidp year ind_inc_deflated male dvage married asian black mixed  white other lower_education intermediate_education advanced_education employed_d hhsize weight_yearx low_int1 medium_low_int1 medium_high_int1 high_int1 first_low_intensity_ok first_medium_low_intensity_ok first_medium_high_intensity_ok first_high_intensity_ok hh_inc_deflated year_reindex year_treat_reindex reindex year_treated year_treat_reindex initial_year years_treated year_reindex treated ever_treated year_treated year_treat_reindex
 
@@ -53,7 +55,7 @@ replace final_reindex= reindex if ever_treated==1
 drop if final_reindex<-5 | final_reindex>=6
 
 *drop all missing values for the covariates
-drop if male==. | dvage==. | married==.| asian==.| black==.| mixed==.|  white==.|  intermediate_education==.| advanced_education==.| employed_d==.| hhsize==.
+drop if male==. | dvage==. | married==.| asian==.| black==.| mixed==.|  white==.|  lower_education==.| intermediate_education==.| employed_d==.| hhsize==.
 
  *****INDIVIDUAL INCOME
 *low_intensity ****************************************************************
@@ -63,7 +65,7 @@ drop if sdid_low==.
 egen totalyear = count(year), by(pidp)
 keep if totalyear== 11
 xtset pidp final_reindex
-sdid ind_inc_deflated pidp final_reindex sdid_low, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  intermediate_education advanced_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_li", .eps)
+sdid ind_inc_deflated pidp final_reindex sdid_low, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  lower_education intermediate_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_li", .eps)
 graph save "`figures_dir'/ii_li.gph", replace
 restore
 *medium low_intensity *****************************************************************
@@ -73,7 +75,7 @@ drop if sdid_mediumlow==.
 egen totalyear = count(year), by(pidp)
 keep if totalyear== 11
 xtset pidp final_reindex
-sdid ind_inc_deflated pidp final_reindex sdid_mediumlow, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  intermediate_education advanced_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_mli", .eps)
+sdid ind_inc_deflated pidp final_reindex sdid_mediumlow, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  lower_education intermediate_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_mli", .eps)
 graph save "`figures_dir'/ii_mli.gph", replace
 restore
 *medium high_intensity *****************************************************************
@@ -83,7 +85,7 @@ drop if sdid_mediumhigh==.
 egen totalyear = count(year), by(pidp)
 keep if totalyear== 11
 xtset pidp final_reindex
-sdid ind_inc_deflated pidp final_reindex sdid_mediumhigh, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  intermediate_education advanced_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_mhi", .eps)
+sdid ind_inc_deflated pidp final_reindex sdid_mediumhigh, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  lower_education intermediate_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_mhi", .eps)
 graph save "`figures_dir'/ii_mhi.gph", replace
 restore
 *high intensity *****************************************************************
@@ -93,7 +95,7 @@ drop if sdid_high==.
 egen totalyear = count(year), by(pidp)
 keep if totalyear== 11
 xtset pidp final_reindex
-sdid ind_inc_deflated pidp final_reindex sdid_high, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  intermediate_education advanced_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_hi", .eps)
+sdid ind_inc_deflated pidp final_reindex sdid_high, vce(bootstrap) seed(1213) covariates(male dvage married asian black mixed  white  lower_education intermediate_education employed_d hhsize)  graph g1on g2_opt(ylabel(0(25)150) ytitle("Individual Income") scheme(sj)) g1_opt(xtitle("") scheme(sj)) graph_export("`figures_dir'/sdid_hi", .eps)
 graph save "`figures_dir'/ii_hi.gph", replace
 restore
 
