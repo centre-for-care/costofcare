@@ -11,8 +11,8 @@ import tarfile
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 
-ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "src"
+SRC = Path(__file__).resolve().parent
+ROOT = SRC.parent
 REFERENCES = SRC / "replication"
 SURVEY = Path("data/bhp_ukhls_data_stata/UKDA-6614-stata")
 
@@ -120,6 +120,8 @@ def inspect_inputs(args):
         require_files(source, hashes(REFERENCES / "published_inputs.sha256"))
         print(f"Verified all inputs for the published results in {source}")
         return
+    if not __package__:
+        sys.path.insert(0, str(ROOT))  # Direct invocation via python src/reproduce.py.
     from src.preprocessing.prepare_paper_panel import WAVES, household_wave_report
 
     individual = [SURVEY / f"stata/ukhls/{letter}_indresp.dta" for letter in WAVES]

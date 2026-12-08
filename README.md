@@ -17,8 +17,8 @@ Run these commands from the checkout root using Python 3.12. Supply the private 
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python reproduce.py check-inputs --mode published
-python reproduce.py published
+python src/reproduce.py check-inputs --mode published
+python src/reproduce.py published
 python src/replication/verify_claims.py
 ```
 
@@ -34,14 +34,14 @@ The build compiles Figure 1 from TikZ and generates the other 26 figures from nu
 | `data/profiles/`, `data/draws/` | Empirical and simulated donor-pool profiles for S1 and 500 Monte Carlo draws for S18 |
 | `data/models/` | Stata matching, event-study and pre-trend exports and the software-version record |
 
-For a private transfer between authorised users, `python reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. A separately obtained household release can be supplied alongside that package for raw refits. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python reproduce.py verify --output outputs`.
+For a private transfer between authorised users, `python src/reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. A separately obtained household release can be supplied alongside that package for raw refits. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python src/reproduce.py verify --output outputs`.
 
 ## Refit the analysis
 
 An exact historical refit needs the household waves from the same UKHLS edition and the historical donor selection and random draws described in the [reproduction audit](docs/reproduction.md). To use separately obtained waves, place all twelve files in one private subfolder of `data/household_responses/`. Run the raw-input checker to see which directory, file dates and fields it finds. Supply `--household-dir` to select a specific release.
 
 ```bash
-python reproduce.py check-inputs --mode raw
+python src/reproduce.py check-inputs --mode raw
 python src/preprocessing/prepare_paper_panel.py --work-dir outputs/refit
 python src/estimation/fit_manuscript_effects.py --root outputs/refit --output-dir outputs/refit/estimates
 python src/tables/build_manuscript_tables.py --refit-stata
