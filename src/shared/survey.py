@@ -7,9 +7,11 @@ import pandas as pd
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 
-def _load_waves(path_to_files, file_type, columns):
+def _load_waves(path_to_files, file_type, columns, waves=None):
     """Read requested UKHLS variables and retain the wave encoded in each filename."""
-    files = sorted(Path(path_to_files).glob(f"[a-z]_{file_type}.dta"))
+    directory = Path(path_to_files)
+    files = (sorted(directory.glob(f"[a-z]_{file_type}.dta")) if waves is None
+             else [directory / f"{letter}_{file_type}.dta" for letter in waves])
     if not files:
         raise FileNotFoundError(f"No UKHLS wave files matching [a-z]_{file_type}.dta in {path_to_files}")
     individual = file_type == "indresp"
@@ -33,16 +35,16 @@ def _load_waves(path_to_files, file_type, columns):
     return pd.concat(frames, ignore_index=True)
 
 
-def load_data(path_to_files: str, columns: list):
+def load_data(path_to_files: str, columns: list, *, waves=None):
     """Read individual interviews, including value labels and interview counts."""
-    data = _load_waves(path_to_files, "indresp", columns)
+    data = _load_waves(path_to_files, "indresp", columns, waves)
     data["max_waves"] = data.groupby("pidp")["wave"].transform("count")
     return data
 
 
-def load_data_h(path_to_files: str, columns: list):
+def load_data_h(path_to_files: str, columns: list, *, waves=None):
     """Read numeric household variables by UKHLS wave."""
-    return _load_waves(path_to_files, "hhresp", columns)
+    return _load_waves(path_to_files, "hhresp", columns, waves)
 
 
 def trimmer(x: pd.Series, lwb: float = 0.0, upb: float = 0.99):

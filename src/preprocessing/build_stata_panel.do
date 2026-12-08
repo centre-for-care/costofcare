@@ -27,6 +27,14 @@ program define `import_cases'
         if !_rc drop A
     }
 
+    * Fresh Python extracts distinguish OECD-equivalised and gross household income.
+    * Keep the historical Stata name for the gross outcome used in tables and Figure 2.
+    capture confirm variable hh_inc_deflated_raw, exact
+    if !_rc {
+        rename hh_inc_deflated hh_inc_equiv_deflated
+        clonevar hh_inc_deflated = hh_inc_deflated_raw
+    }
+
     * pandas may write boolean indicators as True/False rather than 1/0.
     foreach v in treated ever_treated control asian black mixed white other low middle high {
         capture confirm string variable `v'

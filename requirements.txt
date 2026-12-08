@@ -1,0 +1,28 @@
+# Python 3.12. Exact numerical and plotting environment used for the paper rebuild.
+numpy==2.5.4
+pandas==2.3.3
+scipy==1.16.2
+scikit-learn==1.7.2
+matplotlib==3.10.9
+seaborn==0.13.2
+statsmodels==0.14.5
+pysyncon==1.7.0
+tqdm==4.67.1
+pyarrow==21.0.0
+
+# Pin text rendering, date parsing and numerical dependencies used by these wheels.
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.60.1
+kiwisolver==1.4.9
+packaging==25.0
+pillow==10.1.0
+pyparsing==3.2.5
+python-dateutil==2.9.0.post0
+six==1.17.0
+patsy==1.0.2
+joblib==1.5.2
+threadpoolctl==3.6.0
+cloudpickle==3.1.2
+pytz==2025.2
+tzdata==2025.2

@@ -45,11 +45,20 @@ def build(root: Path):
     inputs = root / "data/bhp_ukhls_data_stata/UKDA-6614-stata"
     with pd.read_stata(inputs / "stata/ukhls/a_indresp.dta", iterator=True) as reader:
         individual = reader.variable_labels()
-    household_dictionary = (inputs / "mrdoc/ukda_data_dictionaries/ukhls/a_hhresp_ukda_data_dictionary.rtf").read_bytes()
+    household_file = inputs / "stata/ukhls/a_hhresp.dta"
+    household_fields = set()
+    household_dictionary = b""
+    if household_file.exists():
+        with pd.read_stata(household_file, iterator=True) as reader:
+            household_fields.update(reader.variable_labels())
+    else:
+        # Individual-only archives can use the household dictionary shipped with the same release.
+        dictionary = inputs / "mrdoc/ukda_data_dictionaries/ukhls/a_hhresp_ukda_data_dictionary.rtf"
+        household_dictionary = dictionary.read_bytes()
     for _, fields, _ in DEFINITIONS:
         for field in fields.split(", "):
             key = f"a_{field}"
-            if key not in individual and key.encode() not in household_dictionary:
+            if key not in individual and key not in household_fields and key.encode() not in household_dictionary:
                 raise ValueError(f"Missing UKHLS source field for Table S1: {key}")
     return {"S1": pd.DataFrame(DEFINITIONS, columns=["variable", "ukhls_fields", "description"])}
 

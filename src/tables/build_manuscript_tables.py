@@ -123,22 +123,26 @@ def write_if_changed(path, contents):
     if path.exists() and path.read_bytes() == contents:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
-        temporary = Path(tmp.name)
-        try:
-            tmp.write(contents)
-            tmp.flush()
-            if path.exists():
-                os.chmod(temporary, path.stat().st_mode & 0o777)
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+    temporary = NamedTemporaryFile(dir=path.parent, delete=False)
+    staged = Path(temporary.name)
+    try:
+        with temporary:
+            temporary.write(contents)
+        if path.exists():
+            os.chmod(staged, path.stat().st_mode & 0o777)
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=PROJECT_ROOT, help="Project containing the data and estimation inputs")
     parser.add_argument("--output-dir", type=Path, help="Defaults to outputs/tables/manuscript under the project root")
+    parser.add_argument("--primary-estimates", type=Path, help="Baseline and subgroup case-level matrices")
+    parser.add_argument("--additional-estimates", type=Path, help="Care-setting and sensitivity matrices")
+    parser.add_argument("--tables", choices=TABLES, nargs="+", help="Build a subset of the manuscript tables")
+    parser.add_argument("--survey-root", type=Path, help="Project containing original UKHLS files when separate from the panel")
     parser.add_argument("--model-inputs", type=Path, help="Directory of native Stata fit summaries")
     parser.add_argument("--refit-stata", action="store_true", help="Refit the matching and difference-in-differences models in Stata")
     parser.add_argument("--stata", help="Path to the Stata executable")
@@ -149,35 +153,51 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     output = args.output_dir or root / "outputs/tables/manuscript"
-    model_inputs = args.model_inputs or root / "outputs/tables/model_inputs"
+    model_inputs = args.model_inputs or (root / "outputs/refit/models" if args.refit_stata else root / "data/models")
+    selected = set(args.tables or TABLES)
+    if (args.update_manuscript or args.check_manuscript) and selected != set(TABLES):
+        parser.error("Manuscript comparison or replacement requires the complete set of 18 tables.")
     if args.refit_stata:
         comparison_tables.refresh_inputs(root, model_inputs, args.stata, args.ado_dir)
     required_fits = ["psm_ind.csv", "psm_hh.csv", "did_ind.csv", "did_hh.csv"]
     required_fits += [f"did_{outcome}_g{group}_events.csv"
                       for outcome in ("ind", "hh") for group in range(1, 5)]
     missing = [name for name in required_fits if not (model_inputs / name).is_file()]
-    if missing:
+    comparisons = {"S6", "S7", "S8", "S9", "S10"}
+    if missing and selected.intersection(comparisons):
         parser.error(f"Missing numerical fits in {model_inputs}: {', '.join(missing)}. "
                      "Use --refit-stata to calculate them, or --model-inputs to select saved model outputs.")
     frames = {}
     fragments = {}
     formats = layouts()
-    for module in (descriptive_table, variable_dictionary, synthetic_control_tables, comparison_tables):
-        data = (module.build(root, model_inputs) if module is comparison_tables else module.build(root))
+    survey_root = args.survey_root or root
+    builders = [
+        (descriptive_table, {"1"}, (root, survey_root)),
+        (variable_dictionary, {"S1"}, (survey_root,)),
+        (synthetic_control_tables, set(TABLES) - {"1", "S1"} - comparisons,
+         (root, args.primary_estimates, args.additional_estimates, selected)),
+        (comparison_tables, comparisons, (root, model_inputs)),
+    ]
+    for module, numbers, inputs in builders:
+        if not selected.intersection(numbers):
+            continue
+        data = module.build(*inputs)
         for number, frame in data.items():
+            if number not in selected:
+                continue
             if number in frames or frame.empty:
                 raise ValueError(f"Duplicate or empty manuscript table {number}")
             frames[number] = frame
             fragments[number] = render(number, frame, module.render(number, frame), formats)
-    if frames.keys() != TABLES.keys():
-        raise ValueError(f"Table inventory differs from the manuscript: {set(frames) ^ set(TABLES)}")
+    if frames.keys() != selected:
+        raise ValueError(f"Table inventory differs from the manuscript: {set(frames) ^ selected}")
     target = args.check_manuscript or args.update_manuscript
     if target:
         original = target.read_text()
         revised = insert_tables(original, fragments)
         if args.check_manuscript and revised != original:
             raise SystemExit(f"Inline tables differ from the calculated results in {target}.")
-    for number in TABLES:
+    for number in frames:
         write_if_changed(output / f"table_{number}.csv", frames[number].to_csv(index=False).encode())
         write_if_changed(output / f"table_{number}.tex", (fragments[number] + "\n").encode())
     if args.update_manuscript and original != revised:

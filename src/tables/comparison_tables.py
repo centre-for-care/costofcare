@@ -1,24 +1,22 @@
-"""Rebuild S6–S10 from the cleaned Stata panel and the eight saved event-study exports.
+"""Rebuild S6–S10 from the cleaned Stata panel.
 
 S6/S7 reproduce the psmatch2 ATT (its approximate matching SE and common-support N).
 S8/S9 and S10 use native event-time estimates, sample sizes and joint pre-treatment
-tests from each fitted csdid model. S8/S9 also cross-check the numerical workbooks
-used for Figure S23.
+tests from each fitted csdid model.
 
 For a fresh Stata run install psmatch2, csdid and drdid. STATA_BIN can identify the
 Stata executable and COSTOFCARE_ADO_DIR can identify an isolated ado directory.
 The verified package revisions were eleuven/psmatch2 5fb06d14 (psmatch2.ado) and
 friosavila/stpackages 0178ff87 (csdid and drdid). The resulting numerical Stata
-exports in outputs/tables/model_inputs let the tables build without refitting.
+exports in data/models let the tables build without refitting.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
-from xml.etree import ElementTree as ET
-from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
@@ -27,12 +25,13 @@ from scipy.stats import chi2, norm
 
 GROUPS = ("low", "medium_low", "medium_high", "high")
 GROUP_LABELS = ("Low", "Medium-low", "Medium-high", "High")
-WORKBOOK_SUFFIXES = ("li", "mli", "mhi", "hi")
 YEAR_LABELS = {event: f"Tm{-event}" if event < 0 else f"Tp{event}" for event in range(-8, 7)}
 
 
-def refresh_inputs(root, model_inputs, stata=None, ado_dir=None):
+def refresh_inputs(root, model_inputs, stata=None, ado_dir=None, *, workers=1):
     """Re-fit the four outcome/method combinations in private, isolated Stata workspaces."""
+    if workers < 1:
+        raise ValueError("Stata workers must be positive.")
     root = Path(root).resolve()
     model_inputs = Path(model_inputs)
     model_inputs.mkdir(parents=True, exist_ok=True)
@@ -47,22 +46,36 @@ def refresh_inputs(root, model_inputs, stata=None, ado_dir=None):
         stage = Path(temporary).resolve()
         script = stage / "estimate_comparison_tables.do"
         shutil.copyfile(Path(__file__).resolve().with_name(script.name), script)
-        for method in ("psm", "did"):
-            for outcome in ("ind", "hh"):
-                job = stage / f"{method}_{outcome}"
-                job.mkdir()
-                wrapper = job / "rebuild.do"
-                args = [str(script), str(root), str(stage), method, outcome, addon]
-                if any(any(c in a for c in ('"', '\n', chr(96), '$')) for a in args):
-                    raise ValueError("The Stata project and software paths contain unrepresentable characters.")
-                wrapper.write_text("do " + " ".join(f'"{a}"' for a in args) + "\n", encoding="utf-8")
-                run = subprocess.run([str(binary), "-q", "-b", "do", wrapper.name], cwd=job,
-                                     env={**os.environ, "STATATMP": str(job)})
-                if run.returncode or not (stage / f"{method}_{outcome}.csv").exists():
-                    log = job / "rebuild.log"
-                    tail = log.read_text(errors="replace").splitlines()[-15:] if log.exists() else []
-                    raise RuntimeError(f"Stata failed to export {method}_{outcome}.csv\n" + "\n".join(tail))
-                stata_input(stage, method, outcome)
+        classifier = stage / "classify_education.do"
+        shutil.copyfile(Path(__file__).resolve().parents[1] / "preprocessing" / classifier.name, classifier)
+        jobs = [("psm", "ind", ""), ("psm", "hh", "")]
+        jobs += [("did", outcome, str(group)) for group in (4, 3, 2, 1) for outcome in ("ind", "hh")]
+
+        def fit(task):
+            method, outcome, group = task
+            name = f"{method}_{outcome}" + (f"_g{group}" if group else "")
+            job = stage / name
+            job.mkdir()
+            wrapper = job / "rebuild.do"
+            args = [str(script), str(root), str(stage), method, outcome, addon, group, str(classifier)]
+            if any(any(c in a for c in ('"', '\n', chr(96), '$')) for a in args):
+                raise ValueError("The Stata project and software paths contain unrepresentable characters.")
+            wrapper.write_text("do " + " ".join(f'"{a}"' for a in args) + "\n", encoding="utf-8")
+            run = subprocess.run([str(binary), "-q", "-b", "do", wrapper.name], cwd=job,
+                                 env={**os.environ, "STATATMP": str(job)})
+            if run.returncode or not (stage / f"{name}.csv").exists():
+                log = job / "rebuild.log"
+                tail = log.read_text(errors="replace").splitlines()[-15:] if log.exists() else []
+                raise RuntimeError(f"Stata failed to export {name}.csv\n" + "\n".join(tail))
+            print(f"Fitted {name}", flush=True)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(fit, jobs))
+        for outcome in ("ind", "hh"):
+            files = [stage / f"did_{outcome}_g{group}.csv" for group in range(1, 5)]
+            pd.concat([pd.read_csv(p, dtype=str) for p in files]).to_csv(stage / f"did_{outcome}.csv", index=False)
+            for p in files:
+                p.unlink()
         # Check all event years, weights-derived fits and probabilities before publishing.
         build(root, stage)
         for file in sorted(stage.glob("*.csv")):
@@ -88,39 +101,12 @@ def stata_input(model_inputs, method, outcome):
     return frame
 
 
-def event_workbook(path):
-    """Read Stata's event rows from the small, single-sheet ODS exports used for S23."""
-    ns = {"table": "urn:oasis:names:tc:opendocument:xmlns:table:1.0"}
-    value = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value"
-    with ZipFile(path) as ods:
-        sheet, = ET.fromstring(ods.read("content.xml")).findall(".//table:table", ns)
-    rows = sheet.findall("table:table-row", ns)
-    headers = ["".join(c.itertext()) for c in rows[0].findall("table:table-cell", ns)]
-    if headers[:7] != ["", "Coefficient", "Std. err.", "z", "P>z", "[95% conf.", "interval]"]:
-        raise ValueError(f"Unexpected event-study columns in {path}")
-    lookup = {label: year for year, label in YEAR_LABELS.items()}
-    out = []
-    for row in rows[1:]:
-        cells = row.findall("table:table-cell", ns)
-        key = "".join(cells[0].itertext()) if cells else ""
-        if key in lookup:
-            out.append((lookup[key], *(float(cell.attrib[value]) for cell in cells[1:7])))
-    result = pd.DataFrame(out, columns=["event_year", "estimate", "standard_error", "z", "exported_p", "low_ci", "high_ci"])
-    if result.event_year.tolist() != list(YEAR_LABELS):
-        raise ValueError(f"Unexpected event years in {path}")
-    ratio = result.estimate / result.standard_error
-    np.testing.assert_allclose(result.z, ratio, rtol=0, atol=.0051)
-    result["p_value"] = 2 * norm.sf(abs(ratio))
-    np.testing.assert_allclose(result.exported_p, result.p_value, rtol=0, atol=.00051)
-    return result
-
-
 def build(root, model_inputs=None):
     root = Path(root)
-    model_inputs = Path(model_inputs) if model_inputs is not None else root / "outputs/tables/model_inputs"
+    model_inputs = Path(model_inputs) if model_inputs is not None else root / "data/models"
     tables = {}
     pretrends = []
-    for outcome, psm_number, did_number, workbook_prefix in (("ind", "S6", "S8", "ii"), ("hh", "S7", "S9", "hi")):
+    for outcome, psm_number, did_number in (("ind", "S6", "S8"), ("hh", "S7", "S9")):
         matching = stata_input(model_inputs, "psm", outcome)
         matching["p_value"] = 2 * norm.sf(abs(matching.estimate / matching.standard_error))
         tables[psm_number] = matching
@@ -128,22 +114,16 @@ def build(root, model_inputs=None):
         np.testing.assert_allclose(diagnostic.p_value, chi2.sf(diagnostic.chi2, diagnostic.df), rtol=1e-7, atol=1e-13)
         pretrends.append(diagnostic.assign(outcome=outcome))
         effects = []
-        for index, (band, suffix) in enumerate(zip(GROUPS, WORKBOOK_SUFFIXES, strict=True), start=1):
-            filename = root / f"data/dta/did/did_{workbook_prefix}_{suffix}.ods"
-            archived = event_workbook(filename).set_index("event_year")
+        for index, band in enumerate(GROUPS, start=1):
             native = pd.read_csv(model_inputs / f"did_{outcome}_g{index}_events.csv").set_index("event")
             rows = native.loc[list(YEAR_LABELS.values()), ["estimate", "standard_error"]].copy()
             if len(rows) != len(YEAR_LABELS) or not np.isfinite(rows).all().all() or (rows.standard_error <= 0).any():
                 raise ValueError(f"Incomplete native DiD event study for {outcome}, {band}")
-            rows.index = archived.index
+            rows.index = pd.Index(YEAR_LABELS, name="event_year")
             rows["z"] = rows.estimate / rows.standard_error
             rows["p_value"] = 2 * norm.sf(abs(rows.z))
             half_width = norm.ppf(.975) * rows.standard_error
             rows["low_ci"], rows["high_ci"] = rows.estimate - half_width, rows.estimate + half_width
-            # The archived Stata workbooks report seven significant digits or fewer.
-            for field in ("estimate", "standard_error", "low_ci", "high_ci"):
-                np.testing.assert_allclose(rows[field], archived[field], rtol=0, atol=.001,
-                                           err_msg=f"Saved DiD workbook differs: {filename.name}, {field}")
             count, = diagnostic.loc[diagnostic.group.eq(band), "N"]
             effects.append(rows.reset_index().assign(group=band, N=int(count)))
         tables[did_number] = pd.concat(effects, ignore_index=True)

@@ -12,7 +12,7 @@ from shared.plotting import event_year_estimates, variance_band_estimates
 from shared.result_figures import draw_result_grid
 
 
-SUBMISSION_DIR = PROJECT_ROOT / "new/outputs/original_he_submission"
+SUBMISSION_DIR = PROJECT_ROOT / "data/estimates/primary"
 SEED = 2021
 DRAWS = 1000
 FIGURES = {
@@ -41,12 +41,14 @@ def panel_groups(number):
             for outcome, label in outcomes for group, group_label in groups]
 
 
-def draw_effects(results_dir, figures_dir, tables_dir, *, seed=SEED):
+def draw_effects(results_dir, figures_dir, tables_dir, *, seed=SEED, numbers=None):
     """Resample the available case-level effects or matched-case placebo averages within each year."""
     figures_dir.mkdir(parents=True, exist_ok=True)
     tables_dir.mkdir(parents=True, exist_ok=True)
     records = []
     for number, filename in FIGURES.items():
+        if numbers is not None and number not in numbers:
+            continue
         series = panel_groups(number)
         variance_band = number in ("3", "4")
         placebo = number == "S17"
@@ -68,7 +70,7 @@ def draw_effects(results_dir, figures_dir, tables_dir, *, seed=SEED):
     table = pd.concat(records).rename_axis("event_year").reset_index()
     columns = ["figure", "panel", "outcome", "group", "event_year", "n", "estimate", "low_ci",
                "high_ci", "vb_low_ci", "vb_high_ci"]
-    table.to_csv(tables_dir / "effect_estimates.csv", index=False, columns=columns)
+    table.reindex(columns=columns).to_csv(tables_dir / "effect_estimates.csv", index=False)
 
 
 def main():

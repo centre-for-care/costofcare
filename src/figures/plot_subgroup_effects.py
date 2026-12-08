@@ -23,19 +23,25 @@ def subgroup_panels(groups):
     ]
 
 
+def draw_subgroups(results_dir, figures_dir, tables_dir, *, seed=2021, numbers=None):
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    for figure, (filename, groups) in FIGURES.items():
+        if numbers is not None and figure not in numbers:
+            continue
+        series = subgroup_panels(groups)
+        panels = estimate_panels(figure, series, results_dir, seed=seed)
+        draw_result_grid(results_dir, figures_dir, filename, series, intervals_by_panel=panels)
+        export_estimates(figure, panels, tables_dir)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results-dir", type=Path, default=PROJECT_ROOT / "new/outputs/original_he_submission")
+    parser.add_argument("--results-dir", type=Path, default=PROJECT_ROOT / "data/estimates/primary")
     parser.add_argument("--output-dir", "--output", type=Path, default=OUTPUTS_DIR / "figures")
     parser.add_argument("--tables-dir", type=Path, default=OUTPUTS_DIR / "tables")
     parser.add_argument("--seed", type=int, default=2021)
     args = parser.parse_args()
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    for figure, (filename, groups) in FIGURES.items():
-        series = subgroup_panels(groups)
-        panels = estimate_panels(figure, series, args.results_dir, seed=args.seed)
-        draw_result_grid(args.results_dir, args.output_dir, filename, series, intervals_by_panel=panels)
-        export_estimates(figure, panels, args.tables_dir)
+    draw_subgroups(args.results_dir, args.output_dir, args.tables_dir, seed=args.seed)
 
 
 if __name__ == "__main__":

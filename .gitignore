@@ -139,6 +139,10 @@ dmypy.json
 
 #user defined
 /data/
+/local/
+/new/
+/results/
+/paper-inputs/
 /output/
 /outputs/
 *.csv
@@ -149,6 +153,7 @@ pyvenv.cfg
 share/
 *.dta
 *.ipynb
+!/src/**/*.ipynb
 etc/
 *.zip
 *.tar.gz

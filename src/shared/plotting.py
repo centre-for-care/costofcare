@@ -254,7 +254,7 @@ def plot_effect(
         "pdf.fonttype": 42,
     }
 )
-def plot_EDA_figure(result, df):
+def plot_EDA_figure(result, df, *, destination=None):
     """Draw the five descriptive panels in manuscript Figure 2."""
     bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
     band_labels = ["0–4", "5–19", "20–49", "50+"]
@@ -448,11 +448,12 @@ def plot_EDA_figure(result, df):
         ax.xaxis.label.set_size(8.5)
         ax.yaxis.label.set_size(8.5)
 
-    fig.savefig(output_dir("figures") / "eda_figure.pdf", metadata={"CreationDate": None})
+    destination = destination or output_dir("figures") / "eda_figure.pdf"
+    fig.savefig(destination, metadata={"CreationDate": None})
     plt.close(fig)
 
 
-def make_weighted_intensity_table(df):
+def make_weighted_intensity_table(df, *, destination=None):
     observations = df.loc[df["reindex"].between(-8, 8)]
     frequency = pd.crosstab(
         observations["reindex"],
@@ -462,7 +463,8 @@ def make_weighted_intensity_table(df):
     )
     bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
     frequency = frequency.reindex(columns=bands).fillna(0)
-    frequency.to_csv(output_dir("tables") / "weighted_frequency.csv")
+    destination = destination or output_dir("tables") / "weighted_frequency.csv"
+    frequency.to_csv(destination)
     return frequency
 
 

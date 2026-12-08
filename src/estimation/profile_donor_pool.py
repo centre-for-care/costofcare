@@ -40,7 +40,7 @@ def main():
     args = parser.parse_args()
     settings = {"ii": ("ind_inc_deflated", 65018), "hhi": ("hh_inc_deflated", 32943)}
     pool_sizes = sorted({int(n) for n in np.logspace(np.log2(3), np.log2(300), 20, base=2)})
-    destination = output_dir("logsearch/baseline")
+    destination = output_dir("refit/profiles/baseline")
     for prefix in [args.outcome] if args.outcome else settings:
         target, default_seed = settings[prefix]
         seed = default_seed if args.seed is None else args.seed

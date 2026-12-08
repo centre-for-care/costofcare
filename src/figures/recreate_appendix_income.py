@@ -93,7 +93,7 @@ def draw_appendix_figure(figure, filename, series, results_dir, figures_dir, tab
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", "--results-dir", type=Path, default=PROJECT_ROOT / "new/outputs")
+    parser.add_argument("--data", "--results-dir", type=Path, default=PROJECT_ROOT / "data/estimates/additional")
     parser.add_argument("--output", "--output-dir", type=Path, default=OUTPUTS_DIR / "figures")
     parser.add_argument("--tables-dir", type=Path, default=OUTPUTS_DIR / "tables")
     parser.add_argument("--seed", type=int, default=2021)

@@ -10,7 +10,7 @@ source_dir = str(Path(__file__).resolve().parents[1])
 if source_dir not in sys.path:
     sys.path.insert(0, source_dir)
 
-from shared.paths import baseline_cohort_paths, DATA_DIR, OUTPUTS_DIR
+from shared.paths import baseline_cohort_paths, DATA_DIR, output_dir
 from shared.survey import load_cohort_samples
 from shared.synthetic_control import isc
 
@@ -28,9 +28,9 @@ def run_isc(clean_t, clean_c, target_var, out_suffix, k_n=10, placebo=False):
         series_names.append("placebo_avs")
     results = {name: pd.concat(estimates[name], axis=1).sort_index() for name in series_names}
     results["boots_vars"] = pd.concat(estimates["boots_vars"], axis=1).mean(axis=1).sort_index()
-    OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
+    destination = output_dir("refit/cohort_estimates")
     for name, values in results.items():
-        values.to_csv(OUTPUTS_DIR / f"{name}_{target_var}_{out_suffix}.csv")
+        values.to_csv(destination / f"{name}_{target_var}_{out_suffix}.csv")
     return results
 
 

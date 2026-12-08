@@ -45,7 +45,7 @@ def draw_equivalised_income(results_dir, figures_dir, tables_dir, *, seed=SEED):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--results-dir", type=Path, default=PROJECT_ROOT / "new/outputs")
+    parser.add_argument("--results-dir", type=Path, default=PROJECT_ROOT / "data/estimates/additional")
     parser.add_argument("--output-root", type=Path, default=OUTPUTS_DIR)
     parser.add_argument("--seed", type=int, default=SEED)
     args = parser.parse_args()

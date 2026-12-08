@@ -6,7 +6,8 @@ clear all
 set more off
 set seed 2021
 set sortseed 2021
-args project_root output_dir method income ado_dir group_only
+args project_root output_dir method income ado_dir group_only classifier
+if "`classifier'" == "" local classifier "`project_root'/src/preprocessing/classify_education.do"
 if !inlist("`method'", "psm", "did") | !inlist("`income'", "ind", "hh") exit 198
 if "`ado_dir'" != "" adopath ++ "`ado_dir'"
 if "`method'" == "psm" & "`income'" == "ind" {
@@ -31,7 +32,7 @@ use pidp year control first_*_intensity_ok `yvar' male dvage married asian black
 * The original fitted design uses low and intermediate qualifications, with advanced
 * qualifications as the omitted category. Build those columns from the survey codes
 * so both the archived panel and a newly cleaned panel produce the same design.
-include "`project_root'/src/preprocessing/classify_education.do"
+include "`classifier'"
 local covars male dvage married asian black mixed white lower_education intermediate_education employed_d hhsize
 sort pidp year
 if "`method'" == "did" xtset pidp year

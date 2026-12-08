@@ -49,7 +49,7 @@ def _dependent_children(root: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
-def build(root: Path) -> dict[str, pd.DataFrame]:
+def build(root: Path, survey_root=None) -> dict[str, pd.DataFrame]:
     """Calculate ratios of weighted sums using each row's observed interviews.
 
     Intensity at first care and never-carer membership come from the original
@@ -62,7 +62,7 @@ def build(root: Path) -> dict[str, pd.DataFrame]:
     data = pd.read_stata(root / "data/cleaned/generated_new.dta",
                          columns=keys + background + income + ["ethn_5", "edu_6"],
                          convert_categoricals=False)
-    data = data.merge(_dependent_children(root), on=["pidp", "wave"], how="left",
+    data = data.merge(_dependent_children(survey_root or root), on=["pidp", "wave"], how="left",
                       validate="one_to_one", indicator=True)
     if data["_merge"].ne("both").any():
         raise ValueError("The UKHLS wave files are missing interviews used in the cleaned panel.")

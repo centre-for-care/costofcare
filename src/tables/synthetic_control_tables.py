@@ -123,15 +123,25 @@ def penalty_table(directory, outcomes=OUTCOMES):
     return pd.DataFrame(rows)
 
 
-def build(root: Path):
-    estimates = root / "new" / "outputs"
-    submission = estimates / "original_he_submission"
-    tables = {"2": year_three(submission), "S2": sample_counts(estimates)}
+def build(root: Path, primary=None, additional=None, selected=None):
+    estimates = additional or root / "data/estimates/additional"
+    submission = primary or root / "data/estimates/primary"
+    selected = set(selected) if selected is not None else {"2", "S2", "S3", "S4", "S5", *(f"S{i}" for i in range(11,17))}
+    tables = {}
+    if "2" in selected:
+        tables["2"] = year_three(submission)
+    if "S2" in selected:
+        tables["S2"] = sample_counts(estimates)
     for key, outcome in zip(("S3", "S4"), OUTCOMES.values(), strict=True):
-        tables[key] = event_table(submission, outcome)
-    tables["S5"] = penalty_table(submission)
+        if key in selected:
+            tables[key] = event_table(submission, outcome)
+    if "S5" in selected:
+        tables["S5"] = penalty_table(submission)
     for index, groups in enumerate(GROUPS.values()):
         for offset, outcome in enumerate(OUTCOMES.values()):
+            number = f"S{11 + 2 * index + offset}"
+            if number not in selected:
+                continue
             records = []
             for name, group in groups.items():
                 row = {"group": name}
@@ -139,7 +149,7 @@ def build(root: Path):
                     values = income_penalty(submission, outcome, f"{band}_{group}")
                     row.update({f"{key}_{band}": value for key, value in values.items()})
                 records.append(row)
-            tables[f"S{11 + 2 * index + offset}"] = pd.DataFrame(records)
+            tables[number] = pd.DataFrame(records)
     return tables
 
 

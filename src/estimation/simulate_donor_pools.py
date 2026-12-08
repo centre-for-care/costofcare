@@ -232,7 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, help="Reproduce the same ten simulation trials.")
     args = parser.parse_args()
-    destination = output_dir("logsearch/simulation/longsim")
+    destination = output_dir("refit/profiles/simulation/longsim")
     fit_df = test_fit(300, 20, destination, seed=args.seed)
     fit_df.to_csv(destination / "fit_data.csv")
 
