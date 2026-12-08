@@ -258,6 +258,7 @@ def plot_EDA_figure(result, df):
     """Draw the five descriptive panels in manuscript Figure 2."""
     bands = ["0-4 hours", "5-19 hours", "20-49 hours", "50+hours"]
     band_labels = ["0–4", "5–19", "20–49", "50+"]
+    band_legend_labels = [f"{label} h/week" for label in band_labels]
     # Original care-intensity colours and ordering in the paper's descriptive figure.
     band_colors = ["#2b83ba", "#fdae61", "#abdda4", "#d7191c"]
     band_styles = ["-", (0, (5, 1.6)), (0, (3.1, 1.3)), "-"]
@@ -300,7 +301,7 @@ def plot_EDA_figure(result, df):
     counts = result.loc[:, bands].sort_index()
     positions = counts.index.to_numpy()
     bottom = np.zeros(len(counts))
-    for band, color, label in zip(bands, band_colors, band_labels):
+    for band, color, label in zip(bands, band_colors, band_legend_labels):
         heights = counts[band].to_numpy()
         event_ax.bar(
             positions,
@@ -363,7 +364,7 @@ def plot_EDA_figure(result, df):
     intensity = df["care_intensity_t"]
     series = [
         (intensity.eq(band), color, style, label)
-        for band, color, style, label in zip(bands, band_colors, band_styles, band_labels)
+        for band, color, style, label in zip(bands, band_colors, band_styles, band_legend_labels)
     ]
     series.append((df["treated_ok"].eq(0), control_color, control_style, "Control"))
     for mask, color, style, label in series:
@@ -381,14 +382,12 @@ def plot_EDA_figure(result, df):
     for ax, corner in ((event_ax, "upper left"), (age_ax, "upper right")):
         key = ax.legend(
             loc=corner,
-            title="Hours/week at onset" if ax is event_ax else "Hours/week",
-            title_fontsize=7.6,
             fontsize=7.7,
-            handlelength=1.65,
-            handletextpad=0.5,
+            handlelength=1.25,
+            handletextpad=0.35,
             labelspacing=0.25,
-            borderpad=0.35,
-            borderaxespad=0.45,
+            borderpad=0.3,
+            borderaxespad=0.12,
             facecolor="white",
             edgecolor="black",
             frameon=True,

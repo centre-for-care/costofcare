@@ -1,0 +1,137 @@
+\documentclass[10pt,tikz,border=4pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{tikz,etoolbox}
+\usetikzlibrary{arrows.meta,shapes.geometric}
+\begin{document}
+\ifdefined\pdfmapline
+    \pdfmapline{=phvr8r Helvetica "TeXBase1Encoding ReEncodeFont" <8r.enc}
+    \pdfmapline{=phvb8r Helvetica-Bold "TeXBase1Encoding ReEncodeFont" <8r.enc}
+\fi
+\renewcommand{\sfdefault}{phv}
+
+\newcommand{\iscEventLabel}[1]{%
+    \ifnum#1<0 \textminus\number\numexpr-#1\relax
+    \else\ifnum#1>0 +\fi#1\fi}
+\definecolor{iscCarer}{HTML}{9C412F}
+\definecolor{iscDonor}{HTML}{245D80}
+\definecolor{iscInk}{HTML}{21323B}
+\definecolor{iscMuted}{HTML}{485962}
+\definecolor{iscRule}{HTML}{AFBBC0}
+\definecolor{iscUnused}{HTML}{EBEFF0}
+\begin{tikzpicture}[
+    x=1cm, y=1cm, font=\sffamily\footnotesize, text=black,
+    every node/.style={inner sep=0pt,outer sep=0pt},
+    panel/.style={anchor=west,font=\sffamily\bfseries\normalsize},
+    leftlabel/.style={anchor=west},
+    guide/.style={draw=iscRule,line width=.45pt},
+    donor/.style={diamond,draw=iscDonor,fill=iscDonor,line width=.65pt,minimum size=4.2pt},
+    carer/.style={circle,fill=iscCarer,minimum size=5pt}
+]
+% Panel (a): the event-year index is shared by the carer and her eligible donors.
+\node[panel] at (0,8.44) {a.};
+\draw[guide] (0,8.13) -- (16.22,8.13);
+\foreach \year in {2011,2017}{
+    \pgfmathsetmacro{\waveX}{3.30+(\year-2010)*1.23}
+    \fill[iscUnused] (\waveX-.47,5.07) rectangle (\waveX+.47,7.95);
+}
+\foreach \y/\who in {7.67/Survey year,7.17/Event year,6.52/Carer,
+        5.94/Donor A (eligible),5.36/Donor B (excluded)}
+    \node[leftlabel] at (0,\y) {\who};
+\draw[guide] (0,6.87) -- (16.22,6.87);
+\foreach \year in {2010,...,2020}{
+    \pgfmathsetmacro{\waveX}{3.30+(\year-2010)*1.23}
+    \pgfmathtruncatemacro{\eventYear}{\year-2015}
+    \ifnum\year=2015
+        \node[font=\sffamily\bfseries\footnotesize] at (\waveX,7.67) {\year};
+        \node[font=\sffamily\bfseries\footnotesize] at (\waveX,7.17) {0};
+    \else
+        \node at (\waveX,7.67) {\year};
+        \node at (\waveX,7.17) {\iscEventLabel{\eventYear}};
+    \fi
+    \ifboolexpr{test {\ifnumcomp{\year}{=}{2011}} or test {\ifnumcomp{\year}{=}{2017}}}{
+        \node at (\waveX,6.52) {\texttimes};
+        \tikzset{wave donor/.style={donor,draw=iscMuted!70,fill=iscMuted!70}}
+    }{
+        \node[carer] at (\waveX,6.52) {};
+        \tikzset{wave donor/.style={donor}}
+    }
+    \node[wave donor] at (\waveX,5.94) {};
+    \ifnum\year=2014
+        \node at (\waveX,5.36) {\texttimes};
+    \else
+        \node[wave donor] at (\waveX,5.36) {};
+    \fi
+}
+\node[carer] at (.13,4.72) {};
+\node[anchor=base west] at (.40,4.62) {Carer interview};
+\node[donor] at (3.37,4.72) {};
+\node[anchor=base west] at (3.65,4.62) {Donor interview};
+\node at (6.77,4.72) {\texttimes};
+\node[anchor=base west] at (7.05,4.62) {Missed interview};
+\filldraw[fill=iscUnused,draw=iscRule] (10.37,4.62) rectangle (10.64,4.82);
+\node[anchor=base west] at (10.88,4.62) {Wave omitted for this carer};
+
+% Panel (b): horizontal positions show rank; the number of other donors varies by carer.
+\node[panel] at (0,3.92) {b.};
+\draw[guide] (0,3.64) -- (6.28,3.64);
+\node at (1.12,2.93) {Donor A};
+\draw[draw=iscDonor,-{Latex[length=1.2mm]}] (1.12,2.70) -- (1.12,2.40);
+\foreach \rank in {1,...,10}{
+    \pgfmathsetmacro{\rankX}{.26+(\rank-1)*.43}
+    \node[donor] at (\rankX,2.24) {};
+}
+\foreach \x in {4.81,5.24,6.07}
+    \node[donor,fill=white] at (\x,2.24) {};
+\node at (5.66,2.24) {\raisebox{.3ex}{\textellipsis}};
+\draw[draw=iscDonor] (.26,1.96) -- (.26,1.82) -- (4.13,1.82) -- (4.13,1.96);
+\draw[guide] (4.81,1.96) -- (4.81,1.82) -- (6.07,1.82) -- (6.07,1.96);
+\node at (2.20,1.48) {Nearest ten (K\,=\,10)};
+\node at (5.44,1.48) {Outside the fit};
+\node[leftlabel] at (0,.60) {Closest};
+\draw[guide,-{Latex[length=1.3mm]}] (1.13,.60) -- (4.83,.60);
+\node[anchor=east] at (6.23,.60) {Farthest};
+\node at (3.14,.08) {Distance in pre-care outcomes and covariates};
+
+% Panel (c): lines connect observed waves; shaded waves have no markers.
+\node[panel] at (6.90,3.92) {c.};
+\draw[guide] (6.90,3.64) -- (16.22,3.64);
+\begin{scope}[shift={(7.64,.47)},x=.635cm,y=1cm]
+    \begin{scope}[shift={(5,0)}]
+        \foreach \event in {-4,2}
+            \fill[iscUnused] (\event-.29,.10) rectangle (\event+.29,2.56);
+        \draw[draw=iscMuted,line width=.5pt] (-5.32,2.56) -- (-5.32,.10) -- (5.34,.10);
+        \node[rotate=90] at (-5.87,1.31) {Monthly income};
+        \draw[draw=iscMuted,densely dotted,line width=.65pt] (0,.10) -- (0,2.64);
+        \draw[guide] (-5,2.59) -- (-5,2.67) -- (-.22,2.67);
+        \draw[guide] (.22,2.67) -- (5,2.67) -- (5,2.59);
+        \node at (-2.55,2.85) {Fit pre-care weights};
+        \node at (2.63,2.85) {Apply the same weights};
+        \foreach \event in {-5,...,5}{
+            \draw[draw=iscMuted] (\event,.10) -- (\event,.03);
+            \node at (\event,-.15) {\iscEventLabel{\event}};
+        }
+        % Each pair below gives observed and synthetic income in schematic units.
+        \foreach \event/\observed/\synthetic in {-5/.92/.79,-3/1.14/1.06,-2/1.24/1.30,
+                -1/1.31/1.23,0/1.39/1.50,1/1.20/1.71,3/1.10/1.96,4/.92/2.10,5/1.02/2.23}{
+            \coordinate (obs\event) at (\event,\observed);
+            \coordinate (syn\event) at (\event,\synthetic);
+        }
+        \tikzset{obs/.style={draw=iscCarer,line width=.95pt},
+                 syn/.style={draw=iscDonor,dashed,line width=.85pt}}
+        \foreach \series in {obs,syn}{
+            \draw[\series] (\series-5) -- (\series-3) -- (\series-2) -- (\series-1)
+                -- (\series0) -- (\series1) -- (\series3) -- (\series4) -- (\series5);
+        }
+        \foreach \event in {-5,-3,-2,-1,0,1,3,4,5}{
+            \node[rectangle,draw=iscDonor,fill=white,minimum size=3pt,line width=.65pt] at (syn\event) {};
+            \node[carer,minimum size=3pt] at (obs\event) {};
+        }
+        \draw[draw=iscInk,-{Latex[length=1.4mm]},line width=.65pt] (4,2.03) -- (4,1.00);
+        \node[leftlabel] at (4.25,1.54) {Gap < 0};
+        \node[leftlabel] at (5.30,2.23) {Weighted donors};
+        \node[leftlabel] at (5.30,1.02) {Carer};
+        \node at (0,-.54) {Years from first report of care};
+    \end{scope}
+\end{scope}
+\end{tikzpicture}
+\end{document}

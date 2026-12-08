@@ -111,9 +111,8 @@ def format_reuse(ax, k):
         ax.set_xlabel('Share of selected donors (%)')
 
 
-def column_key(ax, title, handles):
+def column_key(ax, handles):
     ax.set_axis_off()
-    ax.text(0, .99, title, transform=ax.transAxes, va='top', weight='bold', fontsize=12)
     ax.legend(handles=handles, loc='lower left', ncols=1, frameon=False,
               borderaxespad=0, borderpad=0, labelspacing=.25, handlelength=2.3)
 
@@ -130,7 +129,7 @@ def draw_empirical(axes, fit, reuse):
                             markeredgecolor='black', markeredgewidth=.4, label=outcome_labels[outcome])
             if row == 0:
                 handles.append(line)
-    column_key(axes[0], 'UKHLS income models', handles)
+    column_key(axes[0], handles)
     for ax, k in zip(axes[3:], pool_sizes):
         format_reuse(ax, k)
         for outcome, offset in zip(outcome_labels, (-.17, .17)):
@@ -147,9 +146,9 @@ def draw_simulated(axes, fit, reuse):
         ax.fill_between(stats.index, stats['min'], stats['max'], color=simulation_color,
                         alpha=.22, linewidth=0)
         mean, = ax.plot(stats.index, stats['mean'], color=simulation_color, marker='o',
-                        markersize=3.4, markeredgecolor='black', markeredgewidth=.4, label='Mean')
+                        markersize=3.4, markeredgecolor='black', markeredgewidth=.4, label='Simulation mean')
     spread = Patch(facecolor=simulation_color, alpha=.28, label='Min–max (band or whiskers)')
-    column_key(axes[0], 'Simulated data', [mean, spread])
+    column_key(axes[0], [mean, spread])
     for ax, k in zip(axes[3:], pool_sizes):
         format_reuse(ax, k)
         stats = reuse[k]
@@ -172,8 +171,8 @@ def draw_profiles(search_roots, fig_dir, *, simulation_only_export=False, show=F
     with plt.rc_context(style):
         for filename, include_empirical in exports:
             cols = 2 if include_empirical else 1
-            fig, axes = plt.subplots(5, cols, figsize=(3.65 * cols, 8.15), squeeze=False,
-                                     gridspec_kw={'height_ratios': [.60, 1.1, 1.1, 1.35, 1.35]})
+            fig, axes = plt.subplots(5, cols, figsize=(3.65 * cols, 7.85), squeeze=False,
+                                     gridspec_kw={'height_ratios': [.30, 1.1, 1.1, 1.35, 1.35]})
             fig.subplots_adjust(left=.116 if include_empirical else .23, right=.985, bottom=.065,
                                 top=.99, hspace=.46, wspace=.37)
             if include_empirical:
