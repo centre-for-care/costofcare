@@ -242,11 +242,13 @@ def install_products(product, destination):
             if extra:
                 raise ValueError(f"Unrecognised files in {folder}: {sorted(map(str, extra))}")
     backup = product.parent / "previous"
+    # Retire the former CSV summary only when installing its Parquet replacement.
+    old_panel_csvs = {name.with_suffix(".csv") for name in files if name.match("estimates/*/panel_[a-z].parquet")}
     replaced, installed = [], []
     interrupts = {signal.SIGHUP, signal.SIGTERM, signal.SIGINT}
     previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, interrupts)
     try:
-        for name in sorted(files | {Path("verification.json")}):
+        for name in sorted(files | old_panel_csvs | {Path("verification.json")}):
             target = destination / name
             if target.exists() or target.is_symlink():
                 if target.is_dir():

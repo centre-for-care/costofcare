@@ -54,14 +54,14 @@ A standard run covers seven stages with seven scripts and two notebooks. Stage 4
 
 ### Figure data
 
-Look up a figure in `outputs/estimates/figure_data_index.csv`. Its files sit in `outputs/estimates/figure_N/` for main figures and `outputs/estimates/si_figure_N/` for supplementary figures, where `N` is the figure number. Panel filenames use the lowercase letter shown in the figure. Case-level observed incomes, synthetic incomes, differences and variance inputs remain under `outputs/refit/data/estimates/`. The income-effect and trajectory panel CSVs record the paths to their fitted inputs relative to `outputs/refit/`.
+Look up a figure in `outputs/estimates/figure_data_index.csv`. Its files sit in `outputs/estimates/figure_N/` for main figures and `outputs/estimates/si_figure_N/` for supplementary figures, where `N` is the figure number. Panel filenames use the lowercase letter shown in the figure. Case-level observed incomes, synthetic incomes, differences and variance inputs remain under `outputs/refit/data/estimates/`. The income-effect and trajectory panel summaries record the paths to their fitted inputs relative to `outputs/refit/`.
 
 | Figure | Files to inspect within its folder |
 | --- | --- |
 | 1 | `schematic.tex` contains the TikZ source for the illustrated example. |
 | 2 | `event_year_interviews.csv` includes weighted and unweighted interviews by care hours. `income_hexagons.csv` and `hexagon_vertices.csv` give bin centres, counts and geometry. `age_income.csv` pairs the observed age means with the LOWESS curve. `sex_interviews.csv` and `ethnicity_interviews.csv` contain the grouped bar values. |
-| 3 and other income-effect figures | `panel_a.csv` holds the point estimate, sample count and confidence limits by event year. Where a Vagni–Breen band is shown, the file also includes its limits and its within- and between-carer variance inputs. `panel_a_bootstrap.parquet` records each of the 1,000 draw means by `event_year` and `draw`. The other panel letters follow the same convention. |
-| S2 and other income trajectories | `panel_a.csv` gives observed income, synthetic income, the difference and the respective sample counts by event year. |
+| 3 and other income-effect figures | `panel_a.parquet` holds the point estimate, sample count and confidence limits by event year. Where a Vagni–Breen band is shown, the file also includes its limits and its within- and between-carer variance inputs. `panel_a_bootstrap.parquet` records each of the 1,000 draw means by `event_year` and `draw`. The other panel letters follow the same convention. |
+| S2 and other income trajectories | `panel_a.parquet` gives observed income, synthetic income, the difference and the respective sample counts by event year. |
 | S1 | `empirical_fit.csv` and `empirical_reuse.csv` give UKHLS model fit and donor reuse. The `simulated_fit_by_seed.csv` and `simulated_reuse_by_seed.csv` files give the corresponding simulations. Their `*_envelopes.csv` files contain the means and min–max limits. |
 | S18 | `placebo_trajectories.csv` contains all 500 draws. `observed_effect_and_envelopes.csv` gives the observed effect and pointwise envelope limits. `envelope_membership.csv` records which complete trajectories fall inside each envelope. |
 | S23 | `event_studies.csv` records the panel, outcome and event year, Stata’s estimate and standard error, full-precision confidence limits and the rounded values used for the markers and bars. |
