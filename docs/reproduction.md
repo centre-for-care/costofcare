@@ -4,9 +4,9 @@
 
 **Rebuilding the current paper from the authors’ numerical inputs requires no additional local file.** A fresh GitHub checkout needs the private input package. The [input inventory](../src/replication/published_inputs.sha256) names all 785 files individually and gives the expected SHA-256 of each. Adding only the UKHLS income files to a checkout is insufficient for an exact historical replay.
 
-**A refit starting from the original UKHLS survey lacks twelve household-response files locally.** The release is UK Data Service study 6614, 17th edition, November 2022. Each name below belongs under `data/bhp_ukhls_data_stata/UKDA-6614-stata/stata/ukhls/`.
+**An exact-vintage survey refit requires the twelve original household-response files.** The release is UK Data Service study 6614, 17th edition, November 2022. Each name below belongs under `data/bhp_ukhls_data_stata/UKDA-6614-stata/stata/ukhls/`.
 
-| Wave | Missing file | Wave | Missing file |
+| Wave | Original file | Wave | Original file |
 | --- | --- | --- | --- |
 | 1 | `a_hhresp.dta` | 7 | `g_hhresp.dta` |
 | 2 | `b_hhresp.dta` | 8 | `h_hhresp.dta` |
@@ -22,6 +22,23 @@ To reproduce this partial check in a separate directory, run the following comma
 ```bash
 python src/preprocessing/prepare_paper_panel.py \
   --household-extract data/cleaned/generated_new.dta --work-dir outputs/refit
+```
+
+### Using a separately obtained household release
+
+Place the twelve household-response files in a release-specific subdirectory of the ignored `data/household_responses/` tree. The raw-input checker reports the files it finds, their Stata header dates and the survey fields available. Where a private `SHA256SUMS` record accompanies the release, the checker can compare each file with that record. The publication command continues to use the original paper input manifest.
+
+The following example preserves the gross household income in a retained extract and adds fields absent from that extract by household ID and wave. Replace the example folder name with the release folder you supplied.
+
+```bash
+python src/preprocessing/prepare_paper_panel.py --household-extract data/cleaned/generated_new.dta --household-dir data/household_responses/my-release --work-dir outputs/refit
+```
+
+To compare a net household outcome for the setting models or an equivalised net outcome for the employment models, run a variant on this prepared panel. Variant results go under the specified output directory, separated by model family and outcome definition.
+
+```bash
+python src/estimation/fit_manuscript_effects.py --root outputs/refit --output-dir outputs/refit/estimates --family setting --household-variant net
+python src/estimation/fit_manuscript_effects.py --root outputs/refit --output-dir outputs/refit/estimates --family employment --household-variant net-oecd
 ```
 
 ### Other requirements for an exact historical refit

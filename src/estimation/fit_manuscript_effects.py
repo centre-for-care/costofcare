@@ -26,6 +26,13 @@ INDIVIDUAL = "ind_inc_deflated"
 HOUSEHOLD = "hh_inc_deflated_raw"
 EQUIVALISED = "hh_inc_deflated"
 SHARE = "inc_share"
+# Diagnostic names distinguish these files from the manuscript's historical matrices.
+HOUSEHOLD_VARIANTS = {
+    "gross": (HOUSEHOLD, "hh_inc_gross_deflated"),
+    "net": ("hh_inc_net_deflated", "hh_inc_net_deflated"),
+    "gross-oecd": (HOUSEHOLD, "hh_inc_gross_oecd_deflated"),
+    "net-oecd": ("hh_inc_net_deflated", "hh_inc_net_oecd_deflated"),
+}
 PREDICTORS = ("dvage", "mastat_recoded", "sex_recoded", "employed_num", "hhsize",
               "asian", "black", "mixed", "other", "low", "middle")
 FOUR_BANDS = {"0-4": "li", "5-19": "mli", "20-49": "mhi", "50+": "hi"}
@@ -297,6 +304,11 @@ def main():
     parser.add_argument("--family", choices=(*FAMILIES, "all"), default="all")
     parser.add_argument("--outcome", choices=(INDIVIDUAL, HOUSEHOLD, SHARE, EQUIVALISED))
     parser.add_argument("--seed", type=int, default=2021)
+    parser.add_argument("--household-variant", choices=HOUSEHOLD_VARIANTS,
+                        help="Diagnostic household refit for --family setting (S5/S6) or employment (S20). "
+                             "Gross/net use separately CPIH-deflated and trimmed fihhmngrs_dv/fihhmnnet1_dv. "
+                             "The OECD variants divide afterwards by positive ieqmoecd_dv without a second trim. "
+                             "Writes under household-variants/FAMILY/VARIANT/ within the output directory.")
     parser.add_argument("--donor-draws", type=int, choices=(0,50), default=50,
                         help="Use 0 for point estimates and placebos only, or 50 for newly seeded donor variance estimates")
     args = parser.parse_args()
@@ -304,11 +316,37 @@ def main():
     selected = [m for m in models() if args.family in ("all", m.family) and args.outcome in (None, m.outcome)]
     if not selected:
         parser.error("No such family/outcome combination")
+    variant = args.household_variant
+    if variant:
+        if args.family not in ("setting", "employment") or args.outcome not in (None, HOUSEHOLD):
+            parser.error("--household-variant requires --family setting or employment and selects household income.")
+        base_outcome, diagnostic_outcome = HOUSEHOLD_VARIANTS[variant]
+        selected = [Model(m.family, diagnostic_outcome, m.subgroup) for m in selected if m.outcome == HOUSEHOLD]
     outcomes = {m.source_outcome for m in selected}
+    input_outcomes = outcomes
+    if variant:
+        import pyarrow.parquet as pq
+
+        equivalise = variant.endswith("-oecd")
+        input_outcomes = {base_outcome, "ieqmoecd_dv"} if equivalise else {base_outcome}
+        absent = input_outcomes.difference(pq.read_schema(panel).names)
+        if absent:
+            parser.error(f"{variant} requires prepared panel fields {', '.join(sorted(absent))}. "
+                         "Rebuild the panel with the matching gross/net survey income and OECD scale for an OECD variant.")
     columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
                "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
-               "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *outcomes}
+               "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes}
     data = pd.read_parquet(panel, columns=sorted(columns)).rename(columns={"reindex": "reindex_year"})
+    if variant:
+        nominal_field = "fihhmnnet1_dv" if base_outcome == "hh_inc_net_deflated" else "fihhmngrs_dv"
+        values = pd.to_numeric(data[base_outcome], errors="raise")
+        if equivalise:
+            scale = pd.to_numeric(data["ieqmoecd_dv"], errors="raise")
+            values = values.div(scale.where(scale.gt(0)))
+        if not values.notna().any():
+            needed = nominal_field + (" and a positive ieqmoecd_dv in the same interview" if equivalise else "")
+            parser.error(f"No observed {variant} household incomes in {panel}; requires {needed}. No estimates were written.")
+        data[diagnostic_outcome] = values
     unavailable = sorted(outcome for outcome in outcomes if not data[outcome].notna().any())
     if unavailable:
         message = f"No observed values for {', '.join(unavailable)} in {panel}."
@@ -323,6 +361,8 @@ def main():
     # The original CSVs were written in string-ID order and re-read as numeric IDs.
     data = data.assign(pid_order=data.pidp.astype(str)).sort_values(["pid_order","year"]).drop(columns="pid_order")
     destination = args.output_dir or args.root / "outputs/refit/estimates"
+    if variant:
+        destination = destination / "household-variants" / args.family / variant
     for m in selected:
         print(m, fit_model(data, m, destination, args.seed, args.donor_draws), flush=True)
 

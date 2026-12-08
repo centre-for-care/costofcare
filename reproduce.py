@@ -115,39 +115,36 @@ def build_published(args):
 def inspect_inputs(args):
     source = args.inputs.resolve()
     if args.mode == "published":
+        if args.household_dir:
+            raise ValueError("--household-dir selects household waves for --mode raw.")
         require_files(source, hashes(REFERENCES / "published_inputs.sha256"))
         print(f"Verified all inputs for the published results in {source}")
         return
-    from src.preprocessing.prepare_paper_panel import HOUSEHOLD, WAVES
-    import pandas as pd
+    from src.preprocessing.prepare_paper_panel import WAVES, household_wave_report
 
     individual = [SURVEY / f"stata/ukhls/{letter}_indresp.dta" for letter in WAVES]
-    household = [SURVEY / f"stata/ukhls/{letter}_hhresp.dta" for letter in WAVES]
     release = hashes(REFERENCES / "published_inputs.sha256")
     required = [*individual, Path("data/inflation/cpih_uk_88_23.csv")]
-    if not (source / household[0]).is_file():
-        required.append(SURVEY / "mrdoc/ukda_data_dictionaries/ukhls/a_hhresp_ukda_data_dictionary.rtf")
     failed = discrepancies(source, {p.as_posix(): release[p.as_posix()] for p in required})
-    missing = [p.as_posix() for p in household if not (source / p).is_file()]
-    for letter, path in zip(WAVES, household, strict=True):
-        if (source / path).is_file():
-            with pd.read_stata(source / path, iterator=True) as reader:
-                absent = sorted({f"{letter}_{name}" for name in HOUSEHOLD} - reader.variable_labels().keys())
-            if absent:
-                failed.append(f"{path.as_posix()} missing columns {', '.join(absent)}")
-    print(json.dumps({"individual_waves_present": sum((source / p).is_file() for p in individual),
-                      "household_waves_present": len(WAVES) - len(missing), "missing_household_waves": missing,
-                      "survey_or_CPIH_discrepancies": failed,
+    valid_individual = [p.name for p in individual if not any(item.endswith(p.as_posix()) for item in failed)]
+    _, household = household_wave_report(source, args.household_dir)
+    print(json.dumps({"expected_individual_wave_release": "UKHLS 17th edition, DTA headers dated 15 November 2022",
+                      "individual_waves_present": sum((source / p).is_file() for p in individual),
+                      "individual_files_matching_2022_sha256": valid_individual,
+                      "household_waves_present": household["waves_present"],
+                      "missing_household_waves": household["missing_files"],
+                      "household_wave_source": household,
+                      "individual_or_CPIH_discrepancies": failed,
                       "historical_random_draws": "Original Monte Carlo assignments and donor-bootstrap RNG state unverified",
                       "historical_reference_fits": {
                           "S3/S4/S8": "Household alternative-run eligibility and donor pools unverified",
                           "S5/S6": "Original household outcome and exact care-setting fits unverified",
                           "S18": "Exact reference fit and random treatment assignments unverified",
-                          "S19/S20": "Original employment cohort and donor selection unverified; household outcome also unresolved",
+                          "S19/S20": "Original employment cohorts and donors unverified; household outcome also unresolved",
                       },
                       "historical_simulation": "S1 needs the historical simulated populations or Python random states",
                       "historical_timings": "S1 elapsed times are measurements of the original machine"}, indent=2))
-    if missing or failed:
+    if household["missing_files"] or household["file_or_release_discrepancies"] or failed:
         raise SystemExit(1)
 
 
@@ -157,6 +154,7 @@ def main():
     p = actions.add_parser("check-inputs", help="Check raw survey coverage or the complete published numerical package")
     p.add_argument("--mode", choices=["raw", "published"], default="raw")
     p.add_argument("--inputs", type=Path, default=ROOT, help="Project containing data/ (defaults to this checkout)")
+    p.add_argument("--household-dir", type=Path, help="Directory containing the 12 raw household waves, relative to --inputs or absolute")
     p.set_defaults(function=inspect_inputs)
     p = actions.add_parser("pack", help="Package the verified private inputs from the project data directory")
     p.add_argument("--source", type=Path, default=ROOT, help="Project containing data/")

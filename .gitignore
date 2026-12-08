@@ -139,6 +139,7 @@ dmypy.json
 
 #user defined
 /data/
+/ukhls/
 /local/
 /new/
 /results/

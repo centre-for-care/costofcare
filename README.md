@@ -27,25 +27,27 @@ The build compiles Figure 1 from TikZ and generates the other 26 figures from nu
 | Project-relative path | Contents |
 | --- | --- |
 | `data/bhp_ukhls_data_stata/UKDA-6614-stata/` | Individual-response waves, household dictionary and UK Data Service release record |
+| `data/household_responses/<release>/` | Optional private household-wave set for a refit; one response file per wave |
 | `data/inflation/`, `data/cleaned/` | Monthly CPIH and the authors’ cleaned panel |
 | `data/estimates/primary/` | Case-level results for the four care-intensity bands, subgroups, duration sensitivities and placebos |
 | `data/estimates/additional/` | Alternative income, care-setting, employment and other sensitivity estimates |
 | `data/profiles/`, `data/draws/` | Empirical and simulated donor-pool profiles for S1 and 500 Monte Carlo draws for S18 |
 | `data/models/` | Stata matching, event-study and pre-trend exports and the software-version record |
 
-For a private transfer between authorised users, `python reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python reproduce.py verify --output outputs`.
+For a private transfer between authorised users, `python reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. A separately obtained household release can be supplied alongside that package for raw refits. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python reproduce.py verify --output outputs`.
 
 ## Refit the analysis
 
-A complete refit from original survey interviews still needs twelve household waves and historical information about donor selection and random draws. Run `python reproduce.py check-inputs --mode raw` to identify missing survey files. The [reproduction audit](docs/reproduction.md) lists all twelve original files missing from the authors’ working directory, the figure-specific gaps in historical randomisation and model specifications, and what was checked against the manuscript.
+An exact historical refit needs the household waves from the same UKHLS edition and the historical donor selection and random draws described in the [reproduction audit](docs/reproduction.md). To use separately obtained waves, place all twelve files in one private subfolder of `data/household_responses/`. Run the raw-input checker to see which directory, file dates and fields it finds. Supply `--household-dir` to select a specific release.
 
 ```bash
+python reproduce.py check-inputs --mode raw
 python src/preprocessing/prepare_paper_panel.py --work-dir outputs/refit
 python src/estimation/fit_manuscript_effects.py --root outputs/refit --output-dir outputs/refit/estimates
 python src/tables/build_manuscript_tables.py --refit-stata
 ```
 
-The first command prepares the interview-level panel in a separate directory. The second estimates individual synthetic controls by analysis family. Use `--family` to select a specification. The third fits the matching and difference-in-differences models on the retained cleaned panel. New Stata fits go to `outputs/refit/models/`. To compare the resulting tables with an Overleaf checkout, pass `--check-manuscript /path/to/main.tex` to the table builder.
+The preparation command writes the interview-level panel in a separate directory. The estimation command fits individual synthetic controls by analysis family. Use `--family` to select a specification. The table command fits the matching and difference-in-differences models on the retained cleaned panel. New Stata fits go to `outputs/refit/models/`. To compare the resulting tables with an Overleaf checkout, pass `--check-manuscript /path/to/main.tex` to the table builder.
 
 The published synthetic-control intervals use 1,000 within-event-year resamples of the available case-level estimates and seed 2021. The Vagni and Breen bands also use the saved within-carer donor-bootstrap variances. In S9 and S11, panels d and h use the low-intensity male and non-White estimates, respectively. The main income penalty averages years +1 through +6. Its denominator is observed income through the first care report, averaged over years −8 through 0.
 
