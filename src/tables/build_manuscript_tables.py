@@ -70,8 +70,9 @@ def note(number, frame):
     if number == "S1":
         return ""
     if number == "S2":
-        return ("Counts are carers contributing an individual-income estimate in each event year. Weekly "
-                "care hours refer to onset. The location columns cover outside-only and inside-only care. "
+        return ("Counts are carers contributing an individual-income estimate in each event year. The baseline "
+                "uses gross labour income. The care-setting columns use net personal income and group carers by "
+                "whether they provided care only outside or only inside their household at onset. Weekly care hours refer to onset. "
                 "The baseline also includes carers outside those two subsets." + SOURCE)
     if number in ("S3", "S4"):
         return ISC_NOTE + SOURCE
@@ -141,6 +142,7 @@ def main():
     parser.add_argument("--output-dir", type=Path, help="Defaults to outputs/tables/manuscript under the project root")
     parser.add_argument("--primary-estimates", type=Path, help="Baseline and subgroup case-level matrices")
     parser.add_argument("--additional-estimates", type=Path, help="Care-setting and sensitivity matrices")
+    parser.add_argument("--survey-estimates", type=Path, help="Freshly fitted care-setting matrices for S2 (default: fit from survey waves)")
     parser.add_argument("--tables", choices=TABLES, nargs="+", help="Build a subset of the manuscript tables")
     parser.add_argument("--survey-root", type=Path, help="Project containing original UKHLS files when separate from the panel")
     parser.add_argument("--model-inputs", type=Path, help="Directory of native Stata fit summaries")
@@ -175,7 +177,7 @@ def main():
         (descriptive_table, {"1"}, (root, survey_root)),
         (variable_dictionary, {"S1"}, (survey_root,)),
         (synthetic_control_tables, set(TABLES) - {"1", "S1"} - comparisons,
-         (root, args.primary_estimates, args.additional_estimates, selected)),
+         (root, args.primary_estimates, args.additional_estimates, selected, args.survey_estimates, survey_root)),
         (comparison_tables, comparisons, (root, model_inputs)),
     ]
     for module, numbers, inputs in builders:

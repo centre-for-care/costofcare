@@ -18,7 +18,8 @@ def record(rows, source, claim, observed, supported=True):
 
 
 def event_checks(tables, rows):
-    files = ["effect_estimates", "S8_estimates", "S9_estimates", "S11_estimates", "S19_estimates"]
+    files = ["effect_estimates", "S5_estimates", "S6_estimates", "S8_estimates",
+             "S9_estimates", "S11_estimates", "S19_estimates", "S20_estimates"]
     effects = pd.concat([pd.read_csv(tables / f"{name}.csv") for name in files])
     equi = pd.read_csv(tables / "equivalised_household_income_estimates.csv")
     equi = equi.rename(columns={"weekly_care_hours": "group", "carers": "n", "att_gbp_per_month": "estimate"})
@@ -42,8 +43,12 @@ def event_checks(tables, rows):
         ("S15", "ind", "hi3pt"): {2: (-224,)}, ("S15", "ind", "li3pt"): {2: (-123,)},
         ("S16", "ind", "hi5pt"): {2: (-372,)}, ("S16", "ind", "li5pt"): {2: (-179,)},
         ("S16", "hh", "li5pt"): {2: (-246, -419, -70)},
-        ("S19", "ind", "high_emp"): {6: (-243, -528, 27, 60)},
-        ("S19", "ind", "low_emp"): {6: (-507, -597, -425, 815)},
+        ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
+        ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
+        ("S19", "ind", "high_semp"): {3: (-336, -690, 26, 8)},
+        ("S19", "ind", "low_semp"): {-2: (97, 16, 186, 241), 6: (-239, -428, -19, 68)},
+        ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
+        ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -51,6 +56,37 @@ def event_checks(tables, rows):
             values = tuple(pd.to_numeric(row[["estimate", "low_ci", "high_ci", "n"]].iloc[:len(expected)]).round(
                 1 if outcome == "inc_share" else 0))
             record(rows, f"Figure {fig}", f"{outcome} {group}, year {year}: {expected}", values, values == expected)
+
+    # These five intervals changed their inclusion of zero when the six employment
+    # panels were fitted from the survey. Compare before rounding to whole pounds.
+    for group, year, expected in [
+        ("high_emp", 6, (-534.07, -3.98)), ("high_semp", 3, (-689.58, 25.55)),
+        ("low_semp", 6, (-427.82, -19.05)), ("low_semp", -2, (15.86, 185.80)),
+        ("low_unemp", -3, (-0.39, 12.60)),
+    ]:
+        bounds = indexed.loc[("S19", "ind", group, year), ["low_ci", "high_ci"]]
+        actual = tuple(pd.to_numeric(bounds).round(2))
+        record(rows, "Figure S19", f"{group}, year {year}, survey-refit 95% interval",
+               actual, actual == expected)
+
+    # Historical file names do not always identify the income measured. Check the
+    # panel-level definitions that accompany the plotted estimates.
+    setting_outcomes = {"a": "ind_inc_net_deflated", "b": "hh_inc_net_deflated",
+                        "c": "ind_inc_net_deflated", "d": "hh_inc_net_deflated"}
+    for figure in ["S5", "S6"]:
+        panel_outcomes = effects.loc[effects.figure.eq(figure), ["panel", "outcome"]].drop_duplicates()
+        observed = list(panel_outcomes.itertuples(index=False, name=None))
+        record(rows, f"Figure {figure}", "Net personal or net unequivalised household income in each panel",
+               observed, sorted(observed) == sorted(setting_outcomes.items()))
+    for figure, outcome, timing in [
+        ("S19", "ind", "last_three_pre_care_interviews"),
+        ("S20", "hh_inc_net_oecd_deflated", "current_interview"),
+    ]:
+        subset = effects.loc[effects.figure.eq(figure)]
+        labels = subset[["outcome", "employment_timing"]].drop_duplicates()
+        observed = list(labels.itertuples(index=False, name=None))
+        record(rows, f"Figure {figure}", "Income definition and timing of employment classification",
+               observed, observed == [(outcome, timing)] and set(subset.panel) == set("abcdef"))
 
     def check(fig, label, expression, expected_hits, expected_rows):
         selection = effects.loc[effects.figure.eq(fig)].query(expression)
@@ -71,6 +107,11 @@ def event_checks(tables, rows):
     check("S13", "High intensity, youngest, household year three includes zero", "outcome == 'hh' and group == 'high_25' and event_year == 3", 1, 1)
     check("S15", "Three-report household intervals all include zero in year two", "outcome == 'hh' and event_year == 2", 4, 4)
     check("S16", "Five-report household intervals include zero except the low group in year two", "outcome == 'hh' and group != 'li5pt' and event_year == 2", 3, 3)
+    for figure, expected_count in [("3", 120), ("4", 60)]:
+        baseline = effects.loc[effects.figure.eq(figure)]
+        overlap = baseline.low_ci.le(baseline.vb_high_ci) & baseline.high_ci.ge(baseline.vb_low_ci)
+        record(rows, f"Figure {figure}", "Across-carer intervals overlap the Vagni–Breen bands at each event year",
+               f"{int(overlap.sum())}/{len(baseline)}", len(baseline) == expected_count and overlap.all())
     for fig, label, query, direction, n in [
         ("3", "Onset gaps for 5+ hours are below zero", "outcome == 'ind' and group != 'li' and event_year == 0", "high_ci < 0", 3),
         ("3", "High-intensity individual gap below zero throughout", "outcome == 'ind' and group == 'hi' and event_year >= 0", "estimate < 0", 7),
@@ -179,19 +220,27 @@ def table_checks(tables, panel, rows):
 def simulation_checks(profiles, draws, additional, rows):
     from ast import literal_eval
 
-    for code, seed in [("ii", 65018), ("hhi", 32943)]:
+    for code, seed, expected_rmspe in [("ii", 65018, [47, 54]), ("hhi", 32943, [177, 189])]:
         grid = pd.read_csv(profiles / "baseline" / f"logsearch_out_{code}_300_{seed}.csv").sort_values("n")
         best = int(grid.loc[grid.rmse.idxmin(), "n"])
         record(rows, "Figure S1", f"{code}: lowest observed RMSPE at K=3",
                f"K={best}, RMSPE={grid.rmse.min():.4f}", best == 3)
         record(rows, "Figure S1", f"{code}: empirical RMSPE increases with K", len(grid),
                grid.rmse.diff().dropna().gt(0).all())
-        selected = pd.read_csv(profiles / "baseline" / f"ids_freq_{code}_10_{seed}.csv", usecols=["ids"])
-        times_selected = selected.ids.map(literal_eval).explode().value_counts()
-        once = times_selected.eq(1).mean()
-        record(rows, "Figure S1", f"{code}: about two-thirds of donors selected once at K=10",
-               f"{times_selected.eq(1).sum()}/{len(times_selected)} ({once:.1%})",
-               abs(once - 2 / 3) < 0.02)
+        amounts = grid.set_index("n").rmse.loc[[3, 10]].round().tolist()
+        record(rows, "Figure S1", f"{code}: empirical RMSPE at K=3 and K=10 (pounds)",
+               amounts, amounts == expected_rmspe)
+        for k, expected_pct in [(10, 67 if code == "ii" else 68), (300, 22 if code == "ii" else 21)]:
+            source = profiles / "baseline" / f"ids_freq_{code}_{k}_{seed}.csv"
+            rosters = pd.read_csv(source, usecols=["ids"]).ids.map(literal_eval)
+            valid = rosters.map(lambda ids: len(ids) == len(set(ids)) == k)
+            record(rows, "Figure S1", f"{code}: K={k} distinct donors in each recorded empirical pool",
+                   f"{valid.sum()}/{len(rosters)}", len(rosters) > 0 and valid.all())
+            times_selected = rosters.explode().value_counts()
+            once = times_selected.eq(1).mean()
+            record(rows, "Figure S1", f"{code}: {expected_pct}% of donors selected once at K={k}",
+                   f"{times_selected.eq(1).sum()}/{len(times_selected)} ({once:.1%})",
+                   round(100 * once) == expected_pct)
     sim = profiles / "simulation/longsim"
     grid = pd.read_csv(sim / "fit_data.csv")
     per_seed = grid.groupby("seed").n.nunique()

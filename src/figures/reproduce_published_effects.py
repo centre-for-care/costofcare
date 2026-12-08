@@ -28,7 +28,7 @@ FIGURES = {
 def panel_groups(number):
     outcomes = [("ind_inc_deflated", "Individual Income"), ("hh_inc_deflated", "Household Income")]
     if number == "4":
-        outcomes = [("inc_share", "Income Share")]
+        outcomes = [("inc_share", "Income share gap (percentage points)")]
     if number == "S13":
         ages = [("25", "Under 25"), ("25-64", "Age 25–65"), ("65", "Over 65")]
         groups = [(f"{band}_{age}", f"{label}: {band.title()} Intensity")

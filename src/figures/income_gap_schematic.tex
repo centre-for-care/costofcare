@@ -75,10 +75,10 @@
 % Panel (b): horizontal positions show rank; the number of other donors varies by carer.
 \node[panel] at (0,3.92) {b.};
 \draw[guide] (0,3.64) -- (6.28,3.64);
-\node at (1.12,2.93) {Donor A};
-\draw[draw=iscDonor,-{Latex[length=1.2mm]}] (1.12,2.70) -- (1.12,2.40);
-\foreach \rank in {1,...,10}{
-    \pgfmathsetmacro{\rankX}{.26+(\rank-1)*.43}
+\node at (1.22,2.93) {Donor A};
+\draw[draw=iscDonor,-{Latex[length=1.2mm]}] (1.22,2.70) -- (1.22,2.40);
+\foreach \rank in {1,...,9}{
+    \pgfmathsetmacro{\rankX}{.26+(\rank-1)*.48}
     \node[donor] at (\rankX,2.24) {};
 }
 \foreach \x in {4.81,5.24,6.07}
@@ -86,7 +86,7 @@
 \node at (5.66,2.24) {\raisebox{.3ex}{\textellipsis}};
 \draw[draw=iscDonor] (.26,1.96) -- (.26,1.82) -- (4.13,1.82) -- (4.13,1.96);
 \draw[guide] (4.81,1.96) -- (4.81,1.82) -- (6.07,1.82) -- (6.07,1.96);
-\node at (2.20,1.48) {Nearest ten (K\,=\,10)};
+\node at (2.20,1.48) {Nine nearest donors};
 \node at (5.44,1.48) {Outside the fit};
 \node[leftlabel] at (0,.60) {Closest};
 \draw[guide,-{Latex[length=1.3mm]}] (1.13,.60) -- (4.83,.60);

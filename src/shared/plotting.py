@@ -173,7 +173,7 @@ def plot_effect(
         color="#3288bd",
         edgecolor="k",
         alpha=0.7,
-        label="Pre-treatment 95% CI",
+        label="Pre-treatment bootstrap 95% CI" if variance_band else "Pre-treatment 95% CI",
     )
 
     pos.plot(
@@ -194,7 +194,7 @@ def plot_effect(
         color="#d53e4f",
         edgecolor="k",
         alpha=0.7,
-        label="Post-treatment 95% CI",
+        label="Post-treatment bootstrap 95% CI" if variance_band else "Post-treatment 95% CI",
     )
 
     ax.set_ylabel(ylabel, fontsize=15)
@@ -203,7 +203,7 @@ def plot_effect(
     ax.grid(which="major", linestyle="--", alpha=0.225)
 
     if "share" in path_to_data.name:
-        ax.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"{x:,.2f}%"))
+        ax.yaxis.set_major_formatter(ticker.ScalarFormatter())
     elif "placebo" in path_to_data.name:
         ax.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"£{x:,.2f}"))
     else:

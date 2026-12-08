@@ -1,4 +1,4 @@
-<img src="assets/figure-1.png" width="760" alt="Figure 1. Survey waves are aligned to the first report of care. The ten closest donors are selected and weighted to match the carer’s pre-care income. The post-onset gap compares the carer’s income with that of the weighted donors." />
+<img src="assets/figure-1.png" width="760" alt="Figure 1. Survey waves are aligned to the first report of care. Up to nine eligible donors are selected and weighted to match the carer’s pre-care income. The post-onset gap compares the carer’s income with that of the weighted donors." />
 
 # Cost of Care
 
@@ -11,7 +11,7 @@ This project extends the Individual Synthetic Control Method of [Vagni and Breen
 
 ## Reproduce the paper
 
-Run these commands from the checkout root using Python 3.12. Supply the private files at the paths in the [input manifest](src/replication/published_inputs.sha256). It gives the SHA-256 and project-relative path of every file. The UKHLS release used here is UK Data Service study 6614, 17th edition (November 2022), waves 1–12. The numerical package also includes case-level fits, benchmark profiles and Monte Carlo draws from the authors. Git ignores the entire `data/` and `outputs/` trees.
+Run these commands from the checkout root using Python 3.12. Supply the private files at the paths in the [input manifest](src/replication/published_inputs.sha256). It gives the SHA-256 and project-relative path of every file. The UKHLS release used here is UK Data Service study 6614, 17th edition (November 2022), waves 1–12. The release uses 777 private inputs, including all 12 pairs of individual and household response files, the CPIH series, and the case-level fits, benchmark profiles and Monte Carlo draws needed for the other analyses. Git ignores the entire `data/` and `outputs/` trees.
 
 ```bash
 python -m venv .venv
@@ -22,19 +22,19 @@ python src/reproduce.py published
 python src/replication/verify_claims.py
 ```
 
-The build compiles Figure 1 from TikZ and generates the other 26 figures from numerical inputs. It writes the 27 PDFs to `outputs/figures/`, full-precision CSVs and LaTeX for Tables 1–2 and S1–S16 to `outputs/tables/manuscript/`, and 12 supporting CSVs to `outputs/tables/`. It checks all 75 products against their publication hashes. The claim checker tests 101 quantitative statements and diagnostics, including the three education rows in Table 1. The README header is a PNG rendering of Figure 1.
+The build compiles Figure 1 from TikZ. It prepares the survey panel once and fits the care-setting and employment analyses for Figures S5, S6, S19 and S20 directly from the November 2022 waves. Table S2 uses the same care-setting fits for its sample counts. The other figures use the numerical inputs listed in the manifest. It writes the 27 PDFs to `outputs/figures/`, full-precision CSVs and LaTeX for Tables 1–2 and S1–S16 to `outputs/tables/manuscript/`, and 12 supporting CSVs to `outputs/tables/`. It checks all 75 products against their publication hashes. The claim checker checks the published estimates, interval limits, outcome definitions and simulation summaries. The README header is a PNG rendering of Figure 1.
 
 | Project-relative path | Contents |
 | --- | --- |
-| `data/bhp_ukhls_data_stata/UKDA-6614-stata/` | Individual-response waves, household dictionary and UK Data Service release record |
+| `data/bhp_ukhls_data_stata/UKDA-6614-stata/` | Paired individual and household response waves, household dictionary and UK Data Service release record |
 | `data/household_responses/<release>/` | Optional private household-wave set for a refit; one response file per wave |
 | `data/inflation/`, `data/cleaned/` | Monthly CPIH and the authors’ cleaned panel |
 | `data/estimates/primary/` | Case-level results for the four care-intensity bands, subgroups, duration sensitivities and placebos |
-| `data/estimates/additional/` | Alternative income, care-setting, employment and other sensitivity estimates |
+| `data/estimates/additional/` | Retained sensitivity estimates, including pooled care hours, health adjustment and the Monte Carlo reference |
 | `data/profiles/`, `data/draws/` | Empirical and simulated donor-pool profiles for S1 and 500 Monte Carlo draws for S18 |
 | `data/models/` | Stata matching, event-study and pre-trend exports and the software-version record |
 
-For a private transfer between authorised users, `python src/reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. A separately obtained household release can be supplied alongside that package for raw refits. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python src/reproduce.py verify --output outputs`.
+For a private transfer between authorised users, `python src/reproduce.py pack --archive /secure/location/paper-inputs.tar.gz` packages the verified files with their project-relative paths. Extract that archive at the root of the receiving checkout. The package includes the household waves used for the publication. Alternative household releases can be supplied separately for sensitivity analyses. The same commands work with a separately stored input tree using `--inputs /path/to/project` for the checker and builder. To recheck an existing output tree, run `python src/reproduce.py verify --output outputs`.
 
 ## Refit the analysis
 

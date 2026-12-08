@@ -23,7 +23,8 @@ def profile_outcome(prefix, target, seed, pool_sizes, destination):
     rows = []
     for k in pool_sizes:
         start = perf_counter()
-        result = isc(samples, penalized=True, reduction=True, k_n=k, seed=seed, include_donors=True)
+        result = isc(samples, penalized=True, reduction=True, k_n=k, seed=seed,
+                     include_donors=True, k_counts_donors=True)
         elapsed = perf_counter() - start
         if not result["rmses"]:
             raise ValueError(f"No estimable carers in {treated} at K={k}")

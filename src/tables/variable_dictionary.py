@@ -17,6 +17,12 @@ DEFINITIONS = (
      "Gross household income in the month before interview, in 2015 pounds (CPIH). "
      "Negative amounts and values above the 99th percentile of deflated household income are set to missing. "
      "The baseline uses unequivalised income. Figure~\\ref{hh_equi} uses income divided by the OECD-modified equivalence scale."),
+    ("Net personal income", "fimnnet_dv",
+     "Total net monthly personal income in 2015 pounds, used for the care-setting analyses in "
+     "Figures~\\ref{insidehh} and~\\ref{outsidehh}."),
+    ("Net household income", "fihhmnnet1_dv, ieqmoecd_dv",
+     "Total net monthly household income in 2015 pounds. Figures~\\ref{insidehh} and~\\ref{outsidehh} "
+     "use the household total. Figure~\\ref{employed_hh} divides it by the OECD-modified equivalence scale."),
     ("Income share", "fimnlabgrs_dv, fihhmngrs_dv",
      "Gross individual labour income as a percentage of gross, unequivalised household income. "
      "An undefined ratio or a share above 100 per cent is set to missing."),

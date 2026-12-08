@@ -12,6 +12,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from estimation.refit_appendix import SURVEY_FIGURES, refit_appendix
 from figures import plot_subgroup_effects, recreate_appendix_income, reproduce_published_effects
 from figures.donor_pool_figures import draw_profiles
 from figures.income_draw_figure import draw_income_draws
@@ -56,13 +57,14 @@ def figure_names():
     return names
 
 
-def draw_synthetic_controls(primary, additional, figures, tables, selected):
+def draw_synthetic_controls(primary, additional, survey_estimates, figures, tables, selected):
     seed = reproduce_published_effects.SEED
     if selected.intersection(reproduce_published_effects.FIGURES):
         reproduce_published_effects.draw_effects(primary, figures, tables, seed=seed, numbers=selected)
     for number, (name, panels) in recreate_appendix_income.FIGURES.items():
         if number in selected:
-            recreate_appendix_income.draw_appendix_figure(number, name, panels, additional, figures, tables, seed=seed)
+            inputs = survey_estimates if number in SURVEY_FIGURES else additional
+            recreate_appendix_income.draw_appendix_figure(number, name, panels, inputs, figures, tables, seed=seed)
     if "S7" in selected and not draw_equivalised_income(additional, figures, tables, seed=seed):
         raise FileNotFoundError("The four equivalised-income gap matrices for Figure S7 are required.")
     if selected.intersection(plot_subgroup_effects.FIGURES):
@@ -92,6 +94,9 @@ def main():
     parser.add_argument("--tables-dir", type=Path, help="Numerical figure exports (default: outputs/tables under root)")
     parser.add_argument("--primary-estimates", type=Path, help="Four-band baseline and subgroup case-level matrices")
     parser.add_argument("--additional-estimates", type=Path, help="Alternative specification case-level matrices")
+    parser.add_argument("--survey-estimates", type=Path,
+                        help="Already refitted UKHLS gap matrices for S5, S6, S19 and S20. "
+                             "By default, fit these figures directly from the survey waves.")
     parser.add_argument("--profiles-dir", type=Path, help="Directory with baseline/ and simulation/longsim/ profiles")
     parser.add_argument("--draws-dir", type=Path, help="Directory with the 500 individual-income draw matrices")
     parser.add_argument("--model-inputs", type=Path, help="Directory with the eight native Stata DiD event CSVs")
@@ -110,13 +115,20 @@ def main():
         raise RuntimeError("Figure inventory and release digests disagree")
     expected = {names[n]: released[names[n]] for n in selected}
     # Stage on the destination filesystems so a missing input cannot install a partial set.
-    with TemporaryDirectory(dir=figures_dir) as f, TemporaryDirectory(dir=tables_dir) as t:
+    with (
+        TemporaryDirectory(dir=figures_dir) as f,
+        TemporaryDirectory(dir=tables_dir) as t,
+        TemporaryDirectory() as scratch,
+    ):
         figures, tables = Path(f), Path(t)
+        survey_estimates = args.survey_estimates
+        if selected.intersection(SURVEY_FIGURES) and survey_estimates is None:
+            survey_estimates = refit_appendix(root, scratch, selected)
         if "1" in selected:
             draw_schematic(figures)
         if "2" in selected:
             draw_survey(root / "data/cleaned/generated_new.dta", figures, tables)
-        draw_synthetic_controls(primary, additional, figures, tables, selected)
+        draw_synthetic_controls(primary, additional, survey_estimates, figures, tables, selected)
         if "S1" in selected:
             draw_profiles([args.profiles_dir or root / "data/profiles"], figures)
         if "S18" in selected:

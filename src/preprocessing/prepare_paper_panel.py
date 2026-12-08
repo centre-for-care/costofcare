@@ -117,7 +117,7 @@ def household_wave_report(root, household_dir=None):
     if missing or errors:
         identity = "Incomplete or inconsistent household wave set"
     elif directory == original and len(matching_dates) == len(WAVES):
-        identity = "Paper-edition directory, with November 2022 DTA headers. Original household hashes are unavailable."
+        identity = "Paper-edition directory with November 2022 DTA headers. Release hashes identify the supplied waves."
     else:
         identity = "User-supplied household files. The release identity is unverified."
     return directory, {

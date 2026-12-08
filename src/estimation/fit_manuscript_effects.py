@@ -4,10 +4,11 @@ Run all tasks with --family all, or select one family at a time. Point estimates
 are fitted before interval and plotting scripts run. The original within-carer
 donor draws were unseeded. --seed controls new draws for the variance estimates.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
-complete equivalised income histories. S5 and S6 use net incomes. S20 fits
-equivalised net household income by employment status at interview, including
-health and using an eight-year window on each side of onset. Historical donor
-fits still differ for a small number of cases.
+complete equivalised income histories. S5 and S6 use net personal and net
+unequivalised household incomes. S19 fits gross labour income by employment
+status before care. S20 fits equivalised net household income by employment
+status at interview, including health and using an eight-year window on each
+side of onset. These four figures use these survey fits in the manuscript build.
 """
 import argparse
 from dataclasses import dataclass
@@ -113,6 +114,8 @@ def employment_cohorts(treated, controls, group, *, by_interview=False):
         ["pidp", "reindex_year"], ascending=[True, False]
     ).groupby("pidp", sort=False).head(3)
     grouped = pre.groupby("pidp", sort=False)
+    # Earlier missing statuses are allowed when recorded statuses agree and
+    # the latest pre-care interview supplies the classification below.
     stable = grouped.size().eq(3) & grouped.employed_3.nunique().eq(1)
     pre = pre.loc[pre.pidp.isin(stable.index[stable])]
     last_pre = pre.drop_duplicates("pidp")

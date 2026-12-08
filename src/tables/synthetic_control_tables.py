@@ -5,11 +5,13 @@ carry the survey-weighted income trajectories used by the published figure code.
 No table, plot, notebook output or original manuscript is read during calculation.
 """
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 
+from estimation.refit_appendix import refit_appendix
 from shared.plotting import event_year_estimates
 
 
@@ -66,11 +68,12 @@ def counts_by_band(directory, outcome, suffix):
     return pd.DataFrame(columns).sort_index()
 
 
-def sample_counts(directory):
+def sample_counts(baseline_directory, setting_directory):
     """Individual-income counts within the manuscript window for Figures S3, S5 and S6."""
-    settings = (("baseline", ""), ("outside_only", "_xhhc"), ("inside_only", "_hhc"))
+    settings = (("baseline", "", baseline_directory), ("outside_only", "_xhhc", setting_directory),
+                ("inside_only", "_hhc", setting_directory))
     blocks = [counts_by_band(directory, OUTCOMES["Individual"], suffix).add_prefix(f"{label}_")
-              for label, suffix in settings]
+              for label, suffix, directory in settings]
     counts = pd.concat(blocks, axis=1).loc[-8:6]
     if counts.index.tolist() != list(EVENT_YEARS):
         raise ValueError(f"Missing or duplicate event year in sample counts from {directory}")
@@ -123,7 +126,7 @@ def penalty_table(directory, outcomes=OUTCOMES):
     return pd.DataFrame(rows)
 
 
-def build(root: Path, primary=None, additional=None, selected=None):
+def build(root: Path, primary=None, additional=None, selected=None, survey_estimates=None, survey_root=None):
     estimates = additional or root / "data/estimates/additional"
     submission = primary or root / "data/estimates/primary"
     selected = set(selected) if selected is not None else {"2", "S2", "S3", "S4", "S5", *(f"S{i}" for i in range(11,17))}
@@ -131,7 +134,12 @@ def build(root: Path, primary=None, additional=None, selected=None):
     if "2" in selected:
         tables["2"] = year_three(submission)
     if "S2" in selected:
-        tables["S2"] = sample_counts(estimates)
+        if survey_estimates is None:
+            with TemporaryDirectory() as work:
+                setting = refit_appendix(survey_root or root, Path(work), {"S5", "S6"})
+                tables["S2"] = sample_counts(estimates, setting)
+        else:
+            tables["S2"] = sample_counts(estimates, survey_estimates)
     for key, outcome in zip(("S3", "S4"), OUTCOMES.values(), strict=True):
         if key in selected:
             tables[key] = event_table(submission, outcome)

@@ -15,6 +15,8 @@ SRC = Path(__file__).resolve().parent
 ROOT = SRC.parent
 REFERENCES = SRC / "replication"
 SURVEY = Path("data/bhp_ukhls_data_stata/UKDA-6614-stata")
+if not __package__:
+    sys.path.insert(0, str(ROOT))  # Direct invocation via python src/reproduce.py.
 
 
 def hashes(path):
@@ -83,18 +85,26 @@ def run(script, *args):
 
 
 def build_published(args):
+    from src.estimation.refit_appendix import SURVEY_FIGURES, refit_appendix
+
     source = args.inputs.resolve()
     destination = args.output.resolve()
     expected = paper_outputs()
     require_files(source, hashes(REFERENCES / "published_inputs.sha256"))
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=destination.parent, prefix=".paper-build-") as staging:
+    with (
+        TemporaryDirectory(prefix="care-survey-") as survey,
+        TemporaryDirectory(dir=destination.parent, prefix=".paper-build-") as staging,
+    ):
         stage = Path(staging)
         product = stage / "results"
         product.mkdir()
+        survey_estimates = refit_appendix(source, Path(survey), SURVEY_FIGURES)
         run("tables/build_manuscript_tables.py", "--root", source,
+            "--survey-estimates", survey_estimates,
             "--output-dir", product / "tables/manuscript")
         run("figures/build_manuscript_figures.py", "--root", source,
+            "--survey-estimates", survey_estimates,
             "--output-dir", product / "figures", "--tables-dir", product / "tables", "--check")
         require_files(product, expected)
         if destination.exists():
@@ -120,8 +130,6 @@ def inspect_inputs(args):
         require_files(source, hashes(REFERENCES / "published_inputs.sha256"))
         print(f"Verified all inputs for the published results in {source}")
         return
-    if not __package__:
-        sys.path.insert(0, str(ROOT))  # Direct invocation via python src/reproduce.py.
     from src.preprocessing.prepare_paper_panel import WAVES, household_wave_report
 
     individual = [SURVEY / f"stata/ukhls/{letter}_indresp.dta" for letter in WAVES]
@@ -129,25 +137,31 @@ def inspect_inputs(args):
     required = [*individual, Path("data/inflation/cpih_uk_88_23.csv")]
     failed = discrepancies(source, {p.as_posix(): release[p.as_posix()] for p in required})
     valid_individual = [p.name for p in individual if not any(item.endswith(p.as_posix()) for item in failed)]
-    _, household = household_wave_report(source, args.household_dir)
+    household_dir, household = household_wave_report(source, args.household_dir)
+    household_release = {f"{wave}_hhresp.dta": release[(SURVEY / f"stata/ukhls/{wave}_hhresp.dta").as_posix()]
+                         for wave in WAVES}
+    household_differences = discrepancies(household_dir, household_release)
     print(json.dumps({"expected_individual_wave_release": "UKHLS 17th edition, DTA headers dated 15 November 2022",
                       "individual_waves_present": sum((source / p).is_file() for p in individual),
                       "individual_files_matching_2022_sha256": valid_individual,
                       "household_waves_present": household["waves_present"],
                       "missing_household_waves": household["missing_files"],
                       "household_wave_source": household,
+                      "household_differences_from_publication_files": household_differences,
                       "individual_or_CPIH_discrepancies": failed,
                       "historical_random_draws": "Original Monte Carlo assignments and donor-bootstrap RNG state unverified",
                       "historical_reference_fits": {
                           "S3/S4/S8": "November 2022 household refits with complete equivalised income histories verified to the published penny",
-                          "S5/S6": "Net personal and household outcomes and household sample recovered; some individual synthetic fits still differ",
+                          "S5/S6": "Current release refits net personal and net household income directly from the survey",
                           "S18": "Exact reference fit and random treatment assignments unverified",
-                          "S19": "All six pre-care employment samples recovered; historical synthetic donor fits still differ",
-                          "S20": "All interview-status samples, whole-pound estimates and confidence limits reproduced using health and equivalised net household income; small discrepancies remain for low-intensity employed carers",
+                          "S19": "Current release refits gross labour income using employment status before care",
+                          "S20": "Current release refits equivalised net household income by employment status at each interview",
                       },
                       "historical_simulation": "S1 needs the simulated populations or Python random states for 190 pool-size/trial jobs (19 donor-pool sizes and ten trial labels)",
                       "historical_timings": "S1 elapsed times are measurements of the original machine"}, indent=2))
-    if household["missing_files"] or household["file_or_release_discrepancies"] or failed:
+    canonical_households = household_dir == source / SURVEY / "stata/ukhls"
+    if (household["missing_files"] or household["file_or_release_discrepancies"] or failed
+            or (canonical_households and household_differences)):
         raise SystemExit(1)
 
 

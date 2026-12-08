@@ -18,6 +18,7 @@ def sc(
     placebo: bool = False,
     seed=None,
     include_donors: bool = False,
+    k_counts_donors: bool = False,
 ):
     data = data_object["data"].copy()
     ncol = data.shape[1] - 1
@@ -33,13 +34,22 @@ def sc(
     min_year = data.index.get_level_values("year").min().astype(int)
     max_year = data.index.get_level_values("year").max().astype(int)
     if reduction:
-        if ncol < k_n:
-            k_n = ncol
+        if k_counts_donors and (treated_unit not in data.columns or ncol < k_n):
+            return None  # A benchmark at K requires the carer and K distinct eligible donors.
         try:
             df_T0 = data.loc[pd.IndexSlice[:, :-1], :]
-            kdt = KDTree(df_T0.T, leaf_size=30, metric="euclidean")
-            idx = kdt.query(df_T0.T.iloc[:1], k=k_n, return_distance=False)[0]
-            data = data.iloc[:, idx]
+            if k_counts_donors:
+                # The empirical S1 rosters count non-carers only. Querying the
+                # controls also keeps the treated unit intact across exact ties.
+                controls = df_T0.drop(columns=treated_unit)
+                tree = KDTree(controls.T, leaf_size=30, metric="euclidean")
+                idx = tree.query(df_T0[[treated_unit]].T, k=k_n, return_distance=False)[0]
+                data = data.loc[:, [treated_unit, *controls.columns[idx]]]
+            else:
+                # The baseline counts the treated unit in its nearest-neighbour query.
+                tree = KDTree(df_T0.T, leaf_size=30, metric="euclidean")
+                idx = tree.query(df_T0.T.iloc[:1], k=min(k_n, ncol), return_distance=False)[0]
+                data = data.iloc[:, idx]
         except ValueError:
             return None
     melted_df = data.reset_index().melt(id_vars=["var", "year"], var_name="pidp")
@@ -189,6 +199,7 @@ def isc(
     placebo: bool = False,
     seed=None,
     include_donors: bool = False,
+    k_counts_donors: bool = False,
 ) -> dict:
     synths = []
     treats = []
@@ -205,7 +216,7 @@ def isc(
     else:
         seeds = np.random.SeedSequence(seed).spawn(len(data_objects))
     tasks = [
-        (data, penalized, reduction, k_n, lambda_, placebo, sample_seed, include_donors)
+        (data, penalized, reduction, k_n, lambda_, placebo, sample_seed, include_donors, k_counts_donors)
         for data, sample_seed in zip(data_objects, seeds)
     ]
     with Pool() as p:
