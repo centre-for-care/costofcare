@@ -1,6 +1,6 @@
 # Cost of Care
 
-This project estimates the income effects of providing informal care using the UK Household Longitudinal Study (UKHLS) and the Individual Synthetic Control Method. [Vagni and Breen (2021)](https://academic.oup.com/esr/article/37/5/834/6325498) · [Original method implementation](https://github.com/giacomovagni/IndividualSyntheticControl)
+This project extends the Individual Synthetic Control Method of [Vagni and Breen (2021)](https://academic.oup.com/esr/article/37/5/834/6325498) to estimate how providing informal care affects individual and household income using the UK Household Longitudinal Study (UKHLS). For each carer, we first select non-carers with similar income and characteristics before care begins, then fit synthetic control weights using those selected donors. [Original method implementation](https://github.com/giacomovagni/IndividualSyntheticControl)
 
 ## Prepare the data
 
