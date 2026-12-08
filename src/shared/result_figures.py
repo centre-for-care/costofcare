@@ -16,7 +16,7 @@ def inputs_present(paths, output, results_dir):
 
 @plt.rc_context(MANUSCRIPT_STYLE)
 def draw_result_grid(results_dir, figures_dir, filename, series, *, kind='effect', variance_band=False, columns=2, separator=False,
-              first_letter='a', published_intervals=None):
+              first_letter='a', intervals_by_panel=None, start_year=-8):
     if kind == 'trajectory':
         prefixes = ['w_synths', 'w_treats']
     elif kind == 'placebo':
@@ -39,8 +39,9 @@ def draw_result_grid(results_dir, figures_dir, filename, series, *, kind='effect
                 plot_variance_band(*files, ax)
             if kind == 'placebo':
                 label = f'Placebo: {label}'
-            intervals = None if published_intervals is None else published_intervals[index]
-            handles = plot_effect(files[0], ax, label, letter, variance_band=variance_band, intervals=intervals)
+            intervals = None if intervals_by_panel is None else intervals_by_panel[index]
+            handles = plot_effect(files[0], ax, label, letter, variance_band=variance_band,
+                                  intervals=intervals, start_year=start_year)
         if index == 0:
             key_handles = handles
 

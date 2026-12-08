@@ -29,15 +29,26 @@ Run `python src/estimation/estimate_baseline.py` from the repository root. Use `
 | [plot_income_draws.ipynb](src/figures/plot_income_draws.ipynb) | Draws the Monte Carlo individual-income figure from the reference estimate and its corresponding draws. |
 | [describe_stata_panel.do](src/figures/describe_stata_panel.do) | Generates income profiles and the descriptive statistics table from the cleaned panel. |
 
-Run `python src/figures/plot_equivalised_income.py` to reproduce Figure S7 from the four OECD-equivalised household-income estimate files in `new/outputs/`. For each care-hours group and event year, the analysis averages the observed carer–synthetic income gaps and takes the 2.5th and 97.5th percentiles of 1,000 bootstrap means. The bootstrap resamples carers within each year and starts each group's random number generator at seed 2021. The command saves the figure in `outputs/figures/` and its 60 estimates, sample counts and interval bounds in `outputs/tables/equivalised_household_income_estimates.csv`.
+The following commands rebuild the manuscript's synthetic-control effect figures from numerical analysis outputs. Run them from the repository root with the private estimate CSVs in the directories shown.
 
-Run `python src/figures/plot_subgroup_effects.py` to reproduce the corrected sex and ethnicity effects in Figures S9 and S11. Panels d and h use the archived low-intensity estimates for male carers (S9) and non-White carers (S11). Their pointwise 95% intervals use 1,000 within-year bootstrap samples of carers with seed 2021. The other panels retain the original interval endpoints after checking their plotted means against the submission estimates. Use `--results-dir` for the submission CSVs and `--originals` for the original submission PDFs.
+| Command | Figures | Input directory |
+| --- | --- | --- |
+| `python src/figures/reproduce_published_effects.py` | 3, 4, S13, S15–S17 | `new/outputs/original_he_submission/` |
+| `python src/figures/recreate_appendix_income.py` | S3–S6, S8, S19, S20 | `new/outputs/` |
+| `python src/figures/plot_subgroup_effects.py` | S9 and S11 | `new/outputs/original_he_submission/` |
+| `python src/figures/plot_equivalised_income.py` | S7 | `new/outputs/` |
+
+Each point is the mean of the available carer-level estimates for that panel and event year. The coloured bars show the 2.5th and 97.5th percentiles of 1,000 bootstrap means. Sampling uses replacement within each year, with a random number generator initialised to seed 2021 for each panel. For the placebo analysis (S17), the observations are the saved average placebo effects for each carer's matched set. The hatched Vagni and Breen intervals in Figures 3 and 4 combine the saved within-carer variance estimates with the between-carer variance. In S9 and S11, panels d and h use the low-intensity estimates for male carers and non-White carers, respectively.
+
+The commands write PDFs to `outputs/figures/` and numerical estimates, sample counts and interval endpoints to `outputs/tables/`. The input directories contain several estimation runs. Keep the two directories in the table distinct to reproduce the samples used in the paper.
+
+For the six manuscript figures showing observed and synthetic income trajectories (S2, S10, S12, S14, S21 and S22), set `results_dir = root / "new" / "outputs" / "original_he_submission"` in the synthetic-control plotting notebook. The archived treated and synthetic series in this directory reproduce the published lines.
 
 Figures go to `outputs/figures/` and tables to `outputs/tables/`. Git ignores the project data and generated outputs. Shared survey, estimator, plotting and path code lives in [src/shared/](src/shared/).
 
 ## Software
 
-The Python workflows use Jupyter, NumPy, pandas, SciPy, scikit-learn, pysyncon, tqdm, Matplotlib, seaborn and statsmodels. Reading the ODS workbooks also requires odfpy. Reproducing the submission intervals for S9 and S11 requires PyMuPDF. The Stata do-files use community commands from `estout`, `distinct`, `csdid`, `grc1leg`, `sdid`, `psmatch2` and `rbounds`.
+The Python workflows use Jupyter, NumPy, pandas, SciPy, scikit-learn, pysyncon, tqdm, Matplotlib, seaborn and statsmodels. Reading the ODS workbooks also requires odfpy. The Stata do-files use community commands from `estout`, `distinct`, `csdid`, `grc1leg`, `sdid`, `psmatch2` and `rbounds`.
 
 ## License
 

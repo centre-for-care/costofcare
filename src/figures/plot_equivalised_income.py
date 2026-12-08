@@ -36,7 +36,7 @@ def draw_equivalised_income(results_dir, figures_dir, tables_dir, *, seed=SEED):
 
     figures_dir.mkdir(parents=True, exist_ok=True)
     tables_dir.mkdir(parents=True, exist_ok=True)
-    draw_result_grid(results_dir, figures_dir, FIGURE, series, published_intervals=intervals, first_letter="e")
+    draw_result_grid(results_dir, figures_dir, FIGURE, series, intervals_by_panel=intervals, first_letter="e")
     columns = ["weekly_care_hours", "event_year", "carers", "att_gbp_per_month", "low_ci", "high_ci"]
     table = pd.concat(estimates).rename_axis("event_year").reset_index()
     table.to_csv(tables_dir / "equivalised_household_income_estimates.csv", columns=columns, index=False)

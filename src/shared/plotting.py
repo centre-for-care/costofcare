@@ -1,4 +1,3 @@
-import math
 import numpy as np
 import pandas as pd
 import seaborn as sns
@@ -16,6 +15,13 @@ from .paths import output_dir
 
 mpl.rcParams["font.family"] = "Liberation Sans"
 
+VAGNI_BREEN_BAND_STYLE = {
+    "facecolor": "#f1f1f1",
+    "edgecolor": "#929292",
+    "linewidth": 1.2,
+    "hatch": "..",
+}
+
 
 def load_trajectories(filename1, filename2):
     df_synths = pd.read_csv(filename1, index_col="year")
@@ -26,76 +32,59 @@ def load_trajectories(filename1, filename2):
 
 
 def plot_trajectories(df, ax, xlabel, ylabel, title, legend=False, n_cols=1, loc="lower left"):
-    mpl.rcParams["font.family"] = "Liberation Sans"
-    ax.axvline(x=0, linestyle="--", color="k", alpha=1, linewidth=1)
-    colors = ["#5e4fa2", "#9e0142", "#ffffbf"]
-    control, = ax.plot(df[0].mean(axis=1), color=colors[0], linewidth=1.5, linestyle="-", label="Control")
-    treated, = ax.plot(df[1].mean(axis=1), color=colors[1], linewidth=1.5, linestyle="--", label="Treatment")
+    synthetic, treated = (observations.mean(axis=1) for observations in df)
+    ax.axvline(0, color="black", linestyle="--", linewidth=1, zorder=1)
     difference = ax.fill_between(
-        df[0].index,
-        y1=df[0].mean(axis=1),
-        y2=df[1].mean(axis=1),
-        edgecolor=(25 / 255, 25 / 255, 25 / 255, 0.3),
-        facecolor=(220 / 255, 220 / 255, 220 / 255, 0.15),
-        linewidth=0.15,
-        hatch="..",
-        label="Difference",
+        synthetic.index, synthetic, treated, facecolor="#e9e9e9", edgecolor="none",
+        label="Difference", zorder=1,
     )
-    ax.set_title(title, loc="left", fontsize=22)
-    ax.get_yaxis().set_major_formatter(plt.FuncFormatter(lambda x, loc: f"£{x:,.0f}"))
-    ax.set_title(title, loc="left", fontsize=22)
-    if "Employed" in ylabel:
-        ax.yaxis.set_major_formatter("£{x:1.0f}")
-    ax.grid(linestyle="--", color="k", alpha=0.1, zorder=0)
-    ax.yaxis.set_major_locator(plt.MaxNLocator(6))
-    ax.tick_params(axis="both", labelsize=14, rotation=0)
-    ax.set_ylabel(ylabel, fontsize=15)
-    ax.set_xlabel(xlabel, fontsize=15)
+    control, = ax.plot(synthetic, color="#5e4fa2", linewidth=2.2, label="Synthetic control")
+    carers, = ax.plot(treated, color="#9e0142", linewidth=2.2, linestyle="--", label="Carers")
+
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel(ylabel)
+    ax.set_title(title, loc="left", fontweight="bold", pad=7)
+    ax.yaxis.set_major_formatter(ticker.StrMethodFormatter("£{x:,.0f}"))
+    ax.yaxis.set_major_locator(ticker.MaxNLocator(5))
+    ax.set_axisbelow(True)
+    ax.grid(linestyle="--", color="#b0b0b0", alpha=0.40, linewidth=0.8)
+    ax.spines[["top", "right"]].set_visible(False)
+    handles = [control, carers, difference]
     if legend:
-        legend_elements = [
-            Line2D([0], [0], linewidth=1, color=colors[0], label=r"Control"),
-            Line2D([0], [0], linewidth=1, color=colors[1], label=r"Treatment"),
-            patches.Patch(
-                facecolor=(220 / 255, 220 / 255, 220 / 255, 0.2),
-                edgecolor=(0 / 255, 0 / 255, 0 / 255, 0.75),
-                hatch="..",
-                linewidth=0.15,
-                label="Difference",
-            ),
-        ]
-        ax.legend(
-            handles=legend_elements,
-            loc=loc,
-            frameon=True,
-            fontsize=10,
-            framealpha=1,
-            facecolor="w",
-            edgecolor="k",
-            handletextpad=0.25,
-            ncols=n_cols,
+        legend = ax.legend(
+            handles=handles,
+            loc=loc, ncols=n_cols, facecolor="white", edgecolor="black",
+            framealpha=1, borderpad=0.35, labelspacing=0.3, handlelength=2,
         )
-    return [control, treated, difference]
+        legend.get_frame().set_linewidth(0.65)
+    return handles
+
+
+def variance_band_estimates(path_to_data, path_to_wvar):
+    """Vagni and Breen band from mean within-case variance and between-case variance."""
+    differences = pd.read_csv(path_to_data, index_col=0).loc[-8:6]
+    within = pd.read_csv(path_to_wvar, index_col=0).loc[-8:6].squeeze("columns")
+    if not isinstance(within, pd.Series) or not within.index.equals(differences.index):
+        raise ValueError(f"Expected one within-case variance per event year in {path_to_wvar}")
+    estimate = differences.mean(axis=1)
+    standard_error = np.sqrt((within + differences.var(axis=1)) / differences.count(axis=1))
+    band = pd.DataFrame({"estimate": estimate, "vb_low_ci": estimate - 1.96 * standard_error,
+                         "vb_high_ci": estimate + 1.96 * standard_error})
+    band.index = band.index.astype(int)
+    return band
 
 
 def plot_variance_band(path_to_data, path_to_wvar, ax):
     colors = ["#41558c", "#E89818", "#CF202A"]
-    differences = pd.read_csv(path_to_data, index_col=0).loc[-8:6]
-    wvar = pd.read_csv(path_to_wvar, index_col=0).loc[-8:6]
-    differences.mean(axis=1).plot(color=colors[0], ax=ax)
-    bvar = differences.var(axis=1)
-    total_var = pd.concat([wvar, bvar], axis=1).sum(axis=1)
-    row_n = differences.count(axis=1)
-    total_se = (total_var / row_n).apply(math.sqrt)
+    band = variance_band_estimates(path_to_data, path_to_wvar)
+    band["estimate"].plot(color=colors[0], ax=ax)
     ax.axvline(x=0, linestyle="dotted", color=colors[2])
     ax.axhline(y=0, linestyle="dotted", color=colors[2])
     ax.fill_between(
-        x=differences.index,
-        y1=differences.mean(axis=1) + (1.96 * total_se),
-        y2=differences.mean(axis=1) - (1.96 * total_se),
-        edgecolor=(25 / 255, 25 / 255, 25 / 255, 0.3),
-        facecolor=(220 / 255, 220 / 255, 220 / 255, 0.15),
-        alpha=0.15,
-        hatch="..",
+        x=band.index,
+        y1=band.vb_high_ci,
+        y2=band.vb_low_ci,
+        **VAGNI_BREEN_BAND_STYLE,
     )
     ax.yaxis.set_major_formatter("£{x:1.0f}")
     ax.yaxis.set_major_locator(plt.MaxNLocator(6))
@@ -121,6 +110,21 @@ def bootstrap_intervals(differences, iterations=1000, *, seed=2021):
     return pd.DataFrame(intervals, index=differences.index, columns=["low_ci", "high_ci"])
 
 
+def event_year_estimates(path, *, seed=2021, iterations=1000, start=-8, end=6):
+    """Estimate each year's mean and pointwise CI from the observed carer gaps."""
+    differences = pd.read_csv(path, index_col=0).sort_index().loc[start:end]
+    if differences.empty or not differences.index.is_unique:
+        raise ValueError(f"Expected distinct event years in {path} between {start} and {end}")
+    years = differences.index.astype(int)
+    if not (years == differences.index).all():
+        raise ValueError(f"Expected integer event years in {path}")
+    differences.index = years.rename("event_year")
+    intervals = bootstrap_intervals(differences, iterations=iterations, seed=seed)
+    intervals.insert(0, "estimate", differences.mean(axis=1))
+    intervals.insert(0, "n", differences.count(axis=1))
+    return intervals
+
+
 def plot_effect(
     path_to_data,
     ax,
@@ -132,15 +136,16 @@ def plot_effect(
     loc="lower left",
     variance_band=False,
     intervals=None,
+    start_year=-8,
 ):
     differences = pd.read_csv(path_to_data, index_col=0)
     differences.index = differences.index.astype(int)
-    differences = differences.sort_index().loc[-8:6]
+    differences = differences.sort_index().loc[start_year:6]
     if intervals is None:
         ci_boots = bootstrap_intervals(differences)
     else:
         if not intervals.index.equals(differences.index):
-            raise ValueError(f"Published interval years differ from the estimates in {path_to_data}")
+            raise ValueError(f"Interval years differ from the estimates in {path_to_data}")
         ci_boots = intervals
     means = differences.mean(axis=1)
 
@@ -160,7 +165,6 @@ def plot_effect(
         markersize=8,
         label="Pre-treatment estimate",
     )
-
     pre_estimate = ax.lines[-1]
     pre_interval = ax.bar(
         neg.index,
@@ -182,7 +186,6 @@ def plot_effect(
         markersize=8,
         label="Post-treatment estimate",
     )
-
     post_estimate = ax.lines[-1]
     post_interval = ax.bar(
         pos.index,
@@ -209,47 +212,15 @@ def plot_effect(
     ax.tick_params(axis="both", labelsize=14, rotation=0)
     sns.despine(ax=ax)
 
-    extra_handles = []
+    handles = [pre_estimate, pre_interval, post_estimate, post_interval]
     if variance_band:
-        extra_handles = [
-            Patch(facecolor="0.9", edgecolor="0.3", hatch="..", label="Vagni and Breen (2021) CI"),
-            Line2D([0], [0], color="#CF202A", linestyle="dotted", label="Treatment time"),
-        ]
-    if legend is True:
-        legend_elements1 = [
-            Patch(facecolor="#3288bd", edgecolor="k", label="Pre-Treatment\n    CI (95%)", alpha=0.7),
-            Patch(facecolor="#d53e4f", edgecolor="k", label="Post-Treatment\n    CI (95%)", alpha=0.7),
-            Line2D(
-                [0],
-                [0],
-                color="#5e4fa2",
-                lw=0,
-                linestyle="-",
-                markersize=10,
-                marker="o",
-                markeredgecolor="k",
-                markeredgewidth=1,
-                label="Pre-Treatment\n   Coefficient",
-                alpha=1,
-            ),
-            Line2D(
-                [0],
-                [0],
-                color="#9e0142",
-                lw=0,
-                linestyle="-",
-                markersize=10,
-                marker="d",
-                markeredgecolor="k",
-                markeredgewidth=1,
-                label="Post-Treatment\n   Coefficient",
-                alpha=1,
-            ),
-        ]
-
-        legend_elements1.extend(extra_handles)
+        handles.extend([
+            Patch(label="Vagni and Breen (2021) 95% CI", **VAGNI_BREEN_BAND_STYLE),
+            Line2D([0], [0], color="#CF202A", linestyle="dotted", label="Treatment onset"),
+        ])
+    if legend:
         ax.legend(
-            handles=legend_elements1,
+            handles=handles,
             loc=loc,
             frameon=True,
             fontsize=10,
@@ -264,7 +235,7 @@ def plot_effect(
     y_min, y_max = ax.get_ylim()
     y_range = y_max - y_min
     ax.set_ylim(y_min - 0.1 * y_range, y_max + 0.1 * y_range)
-    return [pre_estimate, pre_interval, post_estimate, post_interval, *extra_handles]
+    return handles
 
 
 @mpl.rc_context(
@@ -454,7 +425,7 @@ def plot_EDA_figure(result, df):
             )
         key = ax.legend(
             loc="upper right",
-            ncols=2,
+            ncols=1,
             fontsize=7.8,
             frameon=True,
             framealpha=1.0,
@@ -463,7 +434,7 @@ def plot_EDA_figure(result, df):
             borderpad=0.18,
             borderaxespad=0.1,
             handlelength=0.9,
-            columnspacing=0.8,
+            labelspacing=0.25,
             handletextpad=0.35,
         )
         key.get_frame().set_linewidth(0.55)
@@ -478,7 +449,7 @@ def plot_EDA_figure(result, df):
         ax.xaxis.label.set_size(8.5)
         ax.yaxis.label.set_size(8.5)
 
-    fig.savefig(output_dir("figures") / "eda_figure.pdf")
+    fig.savefig(output_dir("figures") / "eda_figure.pdf", metadata={"CreationDate": None})
     plt.close(fig)
 
 
