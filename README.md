@@ -22,7 +22,7 @@ python src/reproduce.py published
 python src/replication/verify_claims.py
 ```
 
-The build compiles Figure 1 from TikZ and generates the other 26 figures from numerical inputs. It writes the 27 PDFs to `outputs/figures/`, full-precision CSVs and LaTeX for Tables 1–2 and S1–S16 to `outputs/tables/manuscript/`, and 12 supporting CSVs to `outputs/tables/`. It checks all 75 products against their publication hashes. The claim checker tests 98 quantitative statements and diagnostics. The README header is a PNG rendering of Figure 1.
+The build compiles Figure 1 from TikZ and generates the other 26 figures from numerical inputs. It writes the 27 PDFs to `outputs/figures/`, full-precision CSVs and LaTeX for Tables 1–2 and S1–S16 to `outputs/tables/manuscript/`, and 12 supporting CSVs to `outputs/tables/`. It checks all 75 products against their publication hashes. The claim checker tests 101 quantitative statements and diagnostics, including the three education rows in Table 1. The README header is a PNG rendering of Figure 1.
 
 | Project-relative path | Contents |
 | --- | --- |

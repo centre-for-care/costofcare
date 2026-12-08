@@ -22,9 +22,11 @@ ROWS = {
     "White": "white",
     "Mixed": "mixed",
     "Other": "other",
-    "Lower education": "lower",
-    "Intermediate education": "intermediate",
-    "Advanced education": "advanced",
+}
+QUALIFICATION_LEVELS = {
+    "Lower education": (1, 2),
+    "Intermediate education": (3, 4),
+    "Advanced education": (5, 6),
 }
 PARTICIPANTS = "Participants (unweighted)"
 SECTIONS = {
@@ -76,12 +78,12 @@ def build(root: Path, survey_root=None) -> dict[str, pd.DataFrame]:
     qualifications = pd.to_numeric(qualifications, errors="raise")
     if not qualifications.dropna().isin(range(1, 7)).all():
         raise ValueError("Unrecognised qualification level in edu_6.")
-    for level, bounds in {"lower": (1, 2), "intermediate": (3, 4), "advanced": (5, 6)}.items():
-        data[level] = qualifications.between(*bounds).where(qualifications.notna()).astype(float)
+    for label, levels in QUALIFICATION_LEVELS.items():
+        data[label] = qualifications.isin(levels).where(qualifications.notna()).astype(float)
 
     data["group"] = data["care_intensity_t"].mask(data["treated_ok"].eq(0), 4)
-    variables = list(ROWS.values())
-    result = {"measure": [*ROWS, PARTICIPANTS]}
+    variables = [*ROWS.values(), *QUALIFICATION_LEVELS]
+    result = {"measure": [*ROWS, *QUALIFICATION_LEVELS, PARTICIPANTS]}
     for number, label in enumerate(GROUPS):
         cohort = data.loc[data["group"].eq(number)]
         weights = cohort["weight_yearx"].where(cohort["weight_yearx"].gt(0))

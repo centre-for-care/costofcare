@@ -108,6 +108,9 @@ def table_checks(tables, panel, rows):
         ("Employed", [0, 3, 4], [58, 25, 58], 100, 0),
         ("Individual income share (%)", [0, 3, 4], [27.52, 9.97, 27.92], 1, 2),
         ("Married or cohabiting", [0, 3], [68, 67], 100, 0),
+        ("Lower education", range(5), [0.39, 0.44, 0.51, 0.53, 0.38], 1, 2),
+        ("Intermediate education", range(5), [0.28, 0.30, 0.26, 0.28, 0.29], 1, 2),
+        ("Advanced education", range(5), [0.33, 0.26, 0.23, 0.19, 0.34], 1, 2),
     ]:
         observed = (descriptors.loc[field, groups].iloc[indices] * multiplier).round(digits).tolist()
         record(rows, "Table 1", f"{field}, columns {indices}: {expected}", observed, observed == expected)
