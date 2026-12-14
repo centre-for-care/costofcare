@@ -9,19 +9,23 @@ from src.stage_3_synthetic_controls.fit_effects import robustness_samples
 
 
 class RobustnessSampleTest(unittest.TestCase):
-    def samples(self, waves, care):
-        frame = pd.DataFrame({"wave": waves, "year": np.array(waves) + 2008, "treated": care})
-        return set(dict(robustness_samples(frame, 2014)))
+    def samples(self, times, care):
+        times = np.array(times)
+        frame = pd.DataFrame({"year": 2018 + times, "treated": care})
+        return set(dict(robustness_samples(frame, 2018, times[abs(times) <= 8])))
 
-    def test_preceding_waves_do_not_require_further_care(self):
-        self.assertEqual(self.samples([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 1]), {"_pre3", "_pre5"})
+    def test_five_pre_care_points_allow_gaps_and_no_followup(self):
+        self.assertEqual(self.samples([-8, -7, -5, -4, -2, 0], [0, 0, 0, 0, 0, 1]), {"_pre3", "_pre5"})
 
-    def test_missing_wave_before_onset_allows_duration_only(self):
-        self.assertEqual(self.samples([1, 2, 3, 4, 6, 7, 9, 10, 11], [0, 0, 0, 0, 1, 1, 1, 1, 1]),
+    def test_three_separated_pre_care_points_are_sufficient(self):
+        self.assertEqual(self.samples([-7, -5, -2, 0, 1], [0, 0, 0, 1, 0]), {"_pre3"})
+
+    def test_onset_and_interviews_outside_fit_do_not_count(self):
+        self.assertEqual(self.samples([-9, -6, -1, 0, 1, 3, 4, 5], [0, 0, 0, 1, 1, 1, 1, 1]),
                          {"3pt", "5pt"})
 
     def test_interruption_ends_the_care_episode(self):
-        self.assertEqual(self.samples([1, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 0, 0, 0, 1, 1, 1, 0, 1, 1]),
+        self.assertEqual(self.samples([-5, -3, -2, -1, 0, 1, 2, 3, 4, 5], [0, 0, 0, 0, 1, 1, 1, 0, 1, 1]),
                          {"_pre3", "3pt"})
 
 

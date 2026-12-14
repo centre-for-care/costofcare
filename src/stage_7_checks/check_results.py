@@ -51,10 +51,10 @@ def event_checks(tables, rows):
         ("S13", "ind", "high_25"): {2: (-502, -785, -246)},
         ("S13", "hh", "high_25"): {3: (-484,)}, ("S13", "ind", "high_25-64"): {5: (-170,)},
         ("S13", "hh", "high_25-64"): {5: (-297,)}, ("S13", "hh", "high_65"): {3: (-145, -253, -44)},
-        ("S15", "ind", "hi_pre3"): {2: (-193, -316, -91, 232), 3: (-157, -274, -33, 199)},
-        ("S16", "ind", "hi_pre5"): {2: (-122, -231, -14, 121), 3: (-107, -268, 74, 104)},
-        ("S15", "hh", "hi_pre3"): {2: (-149, -322, 24, 234)},
-        ("S16", "hh", "hi_pre5"): {2: (-58, -314, 199, 123)},
+        ("S15", "ind", "hi_pre3"): {2: (-170, -273, -83, 275), 3: (-156, -261, -49, 226)},
+        ("S16", "ind", "hi_pre5"): {2: (-124, -216, -24, 155), 3: (-101, -238, 56, 120)},
+        ("S15", "hh", "hi_pre3"): {2: (-142, -300, 13, 278)},
+        ("S16", "hh", "hi_pre5"): {2: (-65, -244, 124, 157)},
         ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
         ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
@@ -330,13 +330,12 @@ def baseline_weight_checks(panel, primary, rows):
 def robustness_checks(panel, primary, estimates, rows):
     """Reconstruct the two samples independently and compare their plotted gaps."""
     dated = panel.dropna(subset=["year"]).sort_values(["pidp", "year"])
-    first = dated.loc[dated.year.eq(dated.year_treated)].set_index("pidp").wave
-    relative = dated.wave - dated.pidp.map(first)
+    in_fit = (dated.year - dated.year_treated).between(-8, -1)
+    pre_counts = dated.loc[in_fit].groupby("pidp").year.nunique()
     post = dated.loc[dated.year.ge(dated.year_treated)]
     repeated = post.groupby("pidp").treated.cummin().groupby(post.pidp).sum()
     effects = pd.read_csv(estimates / "effect_estimates.csv").set_index(["figure", "panel", "event_year"]).sort_index()
-    for n, before, after, expected in [(3, "S15", "S21", (5795, 5805)), (5, "S16", "S22", (3241, 3253))]:
-        waves = dated.loc[relative.between(-n, -1)].groupby("pidp").wave.nunique()
+    for n, before, after, expected in [(3, "S15", "S21", (6678, 6678)), (5, "S16", "S22", (3882, 3895))]:
         for outcome, letters, total in zip(("ind", "hh"), ("abcd", "efgh"), expected, strict=True):
             counts = []
             for band, letter in zip(("hi", "mhi", "mli", "li"), letters, strict=True):
@@ -344,7 +343,7 @@ def robustness_checks(panel, primary, estimates, rows):
                 base = pd.read_csv(primary / f"treats_{name}.csv", index_col=0, nrows=0).columns.astype(int)
                 gaps = pd.read_csv(primary / f"w_diffs_{name}.csv", index_col=0).loc[-8:6]
                 gaps.columns = base
-                for fig, suffix, eligible in [(before, f"_pre{n}", waves.eq(n)), (after, f"{n}pt", repeated.ge(n))]:
+                for fig, suffix, eligible in [(before, f"_pre{n}", pre_counts.ge(n)), (after, f"{n}pt", repeated.ge(n))]:
                     ids = base[base.isin(eligible.index[eligible])]
                     actual = pd.read_csv(primary / f"treats_{name}{suffix}.csv", index_col=0, nrows=0).columns.astype(int)
                     subset = gaps[ids].dropna(how="all")
@@ -360,7 +359,7 @@ def robustness_checks(panel, primary, estimates, rows):
                                  and np.allclose(paths.observed_minus_synthetic, summary.estimate, atol=1e-10, rtol=0))
                     record(rows, f"Figure {fig}", f"Panel {letter} uses the required interviews and baseline gaps",
                            f"{len(actual)} carers", valid)
-            record(rows, f"Figure {before}", f"{outcome} carers with {n} complete pre-care waves",
+            record(rows, f"Figure {before}", f"{outcome} carers with at least {n} observations in years −8 to −1",
                    sum(counts), sum(counts) == total)
 
 

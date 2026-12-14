@@ -239,15 +239,14 @@ def write_fits(destination, outcome, suffix, records):
         frame.to_csv(destination / f"{key}_{outcome}_{suffix}.csv")
 
 
-def robustness_samples(case, onset):
-    """Apply the two restrictions independently to a carer's dated interviews."""
-    onset_wave = int(case.loc[case.year.eq(onset), "wave"].item())
-    earlier = set(case.loc[case.year.lt(onset), "wave"])
+def robustness_samples(case, onset, events):
+    """Count fitted pre-care time points separately from care reports at and after onset."""
+    # The fit has one event per usable interview in the estimation window.
+    # All observed negative event times count, including those separated by gaps.
+    pre_count = np.count_nonzero(events < 0)
     care = case.loc[case.year.ge(onset), "treated"]
     for n in (3, 5):
-        # S15/S16 require the actual preceding waves, even if the carer stops
-        # caring immediately. Earlier observations still inform the same fit.
-        if earlier.issuperset(range(onset_wave - n, onset_wave)):
+        if pre_count >= n:
             yield f"_pre{n}", ("treats", "w_diffs")
         # S21/S22 require successive positive reports starting with onset.
         if len(care) >= n and care.iloc[:n].eq(1).all():
@@ -296,7 +295,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
             if baseline and model.outcome != SHARE:
-                for restriction, keys in robustness_samples(case, onset):
+                for restriction, keys in robustness_samples(case, onset, events):
                     records.setdefault(suffix + restriction, []).append((pid, events, {k: out[k] for k in keys}))
         pool.available.cache_clear()
         pool.predictors.cache_clear()
@@ -359,7 +358,7 @@ def main():
             parser.error(f"{transformed_outcome} requires prepared panel fields {', '.join(sorted(absent))}. "
                          "Rebuild the panel with the matching gross/net survey income and OECD scale for an OECD variant.")
     eligibility_fields = {m.household_eligibility_field for m in selected if m.household_eligibility_field}
-    columns = {"pidp", "wave", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
+    columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
                "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
                "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes,
                *eligibility_fields}

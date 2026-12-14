@@ -1,6 +1,6 @@
 # Changes to estimates
 
-- **Pre-care interviews and care duration.** S15 and S16 now require three or five consecutive waves of usable interviews immediately before the first report of care. The individual income samples contain 5,795 and 3,241 carers. The household income samples contain 5,805 and 3,253. At 50+ hours per week, estimated monthly labour income in year two falls £193 and £122 below synthetic income, respectively. S21 and S22 retain the successive care reports from onset and their corresponding gaps of £224 and £372. The two restrictions select different samples from the same baseline fits.
+- **Number of pre-treatment observations.** Figures S15 and S16 now require at least three and five usable observations, respectively, in event years −8 to −1. Allowing gaps increases the individual income samples from 5,795 to 6,678 for S15 and from 3,241 to 3,882 for S16. The household income samples increase from 5,805 to 6,678 and from 3,253 to 3,895. At 50+ hours per week, the estimated monthly labour income shortfall in year two changes from £193 to £170 in S15 and from £122 to £124 in S16. The corresponding household shortfalls change from £149 to £142 and from £58 to £65. The baseline fits and the care-duration analyses in S21 and S22 are unchanged.
 
 ## Earlier changes
 
