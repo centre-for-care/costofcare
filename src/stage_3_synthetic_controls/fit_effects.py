@@ -5,9 +5,10 @@ build uses 50 within-carer donor draws for the baseline variances. Each carer's
 random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use net personal and net
-unequivalised household incomes. S19 and S20 fit gross labour and household
-income by employment status in years -3, -2 and -1, using unpenalized
-weights and the common ten-record neighbour search.
+unequivalised household incomes. S19 fits gross labour income by employment
+status before care with unpenalized weights and the common ten-record neighbour search. S20 fits equivalised net household income by employment
+status at interview, including health and using an eight-year window on each
+side of onset.
 """
 import argparse
 from dataclasses import dataclass
@@ -55,12 +56,18 @@ class Model:
         return self.family in ("baseline", "sex", "ethnicity", "age")
 
     @property
+    def household_employment(self):
+        return self.family == "employment" and self.outcome == HOUSEHOLD
+
+    @property
     def source_outcome(self):
         if self.family == "setting":
             if self.outcome == INDIVIDUAL:
                 return "ind_inc_net_deflated"
             if self.outcome == HOUSEHOLD:
                 return NET_HOUSEHOLD
+        if self.household_employment:
+            return NET_EQUIVALISED
         return self.outcome
 
     @property
@@ -74,13 +81,13 @@ class Model:
 
     @property
     def outcome_label(self):
-        if self.primary and self.outcome == HOUSEHOLD:
+        if self.household_employment or (self.primary and self.outcome == HOUSEHOLD):
             return EQUIVALISED
         return self.outcome
 
     @property
     def window(self):
-        return 8 if self.primary or self.family in ("health", "equivalised", "employment") else None
+        return 8 if self.primary or self.family in ("health", "equivalised") else None
 
 
 def models():
@@ -98,25 +105,29 @@ def models():
 
 
 def employment_cohorts(treated, controls, group, *, by_interview=False):
-    """Use the same three pre-onset survey years for each carer and their donors."""
+    """Select stable pre-care groups, or stratify observations by interview status for S20."""
     label = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}[group]
-    if by_interview:  # Optional diagnostic only.
-        yield treated.loc[treated.employed_3.eq(label)], controls.loc[controls.employed_3.eq(label)]
-        return
-
-    def stable(frame, onset):
-        matches = frame.year.between(onset - 3, onset - 1) & frame.employed_3.eq(label)
-        counts = frame.loc[matches].groupby("pidp").year.nunique()
-        return frame.loc[frame.pidp.isin(counts.index[counts.eq(3)])]
-
-    # A donor can qualify for one carer's onset year but not another's.
-    # Keep the entire income history, including any subsequent job changes.
-    for onset, cohort in treated.groupby("year_treated", sort=True):
-        cases = stable(cohort, onset)
-        if not cases.empty:
-            donors = stable(controls, onset)
-            if not donors.empty:
-                yield cases, donors
+    if by_interview:
+        return treated.loc[treated.employed_3.eq(label)], controls.loc[controls.employed_3.eq(label)]
+    pre = treated.loc[treated.reindex_year.lt(0)].sort_values(
+        ["pidp", "reindex_year"], ascending=[True, False]
+    ).groupby("pidp", sort=False).head(3)
+    grouped = pre.groupby("pidp", sort=False)
+    # Earlier missing statuses are allowed when recorded statuses agree and
+    # the latest pre-care interview supplies the classification below.
+    stable = grouped.size().eq(3) & grouped.employed_3.nunique().eq(1)
+    pre = pre.loc[pre.pidp.isin(stable.index[stable])]
+    last_pre = pre.drop_duplicates("pidp")
+    ids = last_pre.loc[last_pre.employed_3.eq(label), "pidp"]
+    windows = set(pre.groupby("pidp").year.agg(frozenset))
+    union = set().union(*windows)
+    considered = controls.loc[controls.year.isin(union)]
+    grouped = considered.groupby("pidp")
+    # The preparation notebook reads the first row even when its status is missing.
+    stable = grouped.employed_3.nunique().eq(1) & grouped.employed_3.first(skipna=False).eq(label)
+    donor_years = considered.loc[considered.pidp.isin(stable.index[stable])].groupby("pidp").year.agg(frozenset)
+    donors = [pid for pid, years in donor_years.items() if any(w <= years for w in windows)]
+    return treated.loc[treated.pidp.isin(ids)], controls.loc[controls.pidp.isin(donors)]
 
 
 def select_panel(data, model):
@@ -248,21 +259,25 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
         raise ValueError(f"No eligible carer/donor cohort for {model.family}, {model.source_outcome}."
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
-    pre_care_employment = model.family == "employment" and not employment_by_interview
-    if pre_care_employment:
+    individual_employment = model.family == "employment" and model.outcome == INDIVIDUAL
+    if individual_employment:
         omit = {"employed_num"}
+    employment_by_interview = employment_by_interview or model.household_employment
     predictors = [p for p in PREDICTORS if p not in omit]
     if model.family == "health" or employment_by_interview:
         predictors.append("health")
-    window = model.window
+    window = 8 if employment_by_interview or individual_employment else model.window
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
     records = {}
-    cohorts = (employment_cohorts(treated, controls, model.subgroup, by_interview=employment_by_interview)
-               if model.family == "employment" else [(treated, controls)])
-    for cases, donor_rows in cohorts:
+    by_employment_band = ("high", "low") if model.family == "employment" else (None,)
+    for employment_band in by_employment_band:
+        cases, donor_rows = treated, controls
+        if employment_band:
+            cases = cases.loc[cases.pidp.isin(bands.index[bands.eq(employment_band)])]
+            cases, donor_rows = employment_cohorts(cases, controls, model.subgroup, by_interview=employment_by_interview)
         pool = DonorPanel(donor_rows, features)
-        for pid, case in cases.groupby("pidp", sort=False):
+        for i,(pid, case) in enumerate(cases.groupby("pidp", sort=False)):
             case = case.dropna(subset=["year"]).sort_values("year")
             if len(case) < 5:
                 continue
@@ -274,9 +289,9 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             weight = case.set_index("year").weight_yearx.reindex(events+onset).to_numpy(dtype=float)
             baseline = model.family == "baseline"
             out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
-                           draws if baseline or pre_care_employment else 0,
+                           draws if baseline or individual_employment else 0,
                            np.random.default_rng(np.random.SeedSequence([seed, int(pid)])),
-                           unpenalized=pre_care_employment)
+                           unpenalized=individual_employment)
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
             if baseline and model.outcome != SHARE:
@@ -308,8 +323,8 @@ def main():
                              "Writes under household-variants/FAMILY/VARIANT/ within the output directory.")
     parser.add_argument("--employment-by-interview", action="store_true",
                         help="For a household employment variant, group carer and donor interviews by their "
-                             "current employment status and include health. This diagnostic writes to a "
-                             "separate by-interview subdirectory and does not supply the published figures.")
+                             "current employment status, include health and fit within eight years of onset "
+                             "as in S20. Writes to a separate by-interview subdirectory.")
     parser.add_argument("--donor-draws", type=int, choices=(0,50), default=50,
                         help="Use 0 for point estimates and placebos only, or 50 for newly seeded donor variance estimates")
     args = parser.parse_args()
@@ -327,6 +342,9 @@ def main():
         base_outcome, transformed_outcome = HOUSEHOLD_VARIANTS[variant]
         equivalise = variant.endswith("-oecd")
         selected = [Model(m.family, transformed_outcome, m.subgroup) for m in selected if m.outcome == HOUSEHOLD]
+    elif any(m.household_employment for m in selected):
+        base_outcome, transformed_outcome = NET_HOUSEHOLD, NET_EQUIVALISED
+        equivalise = True
     outcomes = {m.source_outcome for m in selected}
     input_outcomes = outcomes.copy()
     if transformed_outcome:
@@ -341,10 +359,10 @@ def main():
                          "Rebuild the panel with the matching gross/net survey income and OECD scale for an OECD variant.")
     eligibility_fields = {m.household_eligibility_field for m in selected if m.household_eligibility_field}
     columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
-               "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
+               "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
                "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes,
                *eligibility_fields}
-    data = pd.read_parquet(panel, columns=sorted(columns))
+    data = pd.read_parquet(panel, columns=sorted(columns)).rename(columns={"reindex": "reindex_year"})
     if transformed_outcome:
         nominal_field = "fihhmnnet1_dv" if base_outcome == NET_HOUSEHOLD else "fihhmngrs_dv"
         values = pd.to_numeric(data[base_outcome], errors="raise")
