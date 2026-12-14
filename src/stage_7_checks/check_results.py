@@ -51,9 +51,13 @@ def event_checks(tables, rows):
         ("S13", "ind", "high_25"): {2: (-502, -785, -246)},
         ("S13", "hh", "high_25"): {3: (-484,)}, ("S13", "ind", "high_25-64"): {5: (-170,)},
         ("S13", "hh", "high_25-64"): {5: (-297,)}, ("S13", "hh", "high_65"): {3: (-145, -253, -44)},
-        ("S15", "ind", "hi3pt"): {2: (-224,)}, ("S15", "ind", "li3pt"): {2: (-123,)},
-        ("S16", "ind", "hi5pt"): {2: (-372,)}, ("S16", "ind", "li5pt"): {2: (-179,)},
-        ("S16", "hh", "li5pt"): {2: (-246, -419, -70)},
+        ("S15", "ind", "hi_pre3"): {2: (-193, -316, -91, 232), 3: (-157, -274, -33, 199)},
+        ("S16", "ind", "hi_pre5"): {2: (-122, -231, -14, 121), 3: (-107, -268, 74, 104)},
+        ("S15", "hh", "hi_pre3"): {2: (-149, -322, 24, 234)},
+        ("S16", "hh", "hi_pre5"): {2: (-58, -314, 199, 123)},
+        ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
+        ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
+        ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
         ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
         ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
         ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
@@ -121,8 +125,10 @@ def event_checks(tables, rows):
     check("S13", "Low intensity, youngest and oldest, both include zero", "group in ['low_25','low_65'] and event_year == 3", 4, 4)
     check("S13", "High intensity, oldest, all post-onset individual intervals include zero", "outcome == 'ind' and group == 'high_65' and event_year >= 0", 7, 7)
     check("S13", "High intensity, youngest, household year three includes zero", "outcome == 'hh' and group == 'high_25' and event_year == 3", 1, 1)
-    check("S15", "Three-report household intervals all include zero in year two", "outcome == 'hh' and event_year == 2", 4, 4)
-    check("S16", "Five-report household intervals include zero except the low group in year two", "outcome == 'hh' and group != 'li5pt' and event_year == 2", 3, 3)
+    check("S15", "50+ hours, year two household interval includes zero", "panel == 'e' and event_year == 2", 1, 1)
+    check("S16", "50+ hours, year two household interval includes zero", "panel == 'e' and event_year == 2", 1, 1)
+    check("S21", "Three-report household intervals all include zero in year two", "outcome == 'hh' and event_year == 2", 4, 4)
+    check("S22", "Five-report household intervals include zero except the low group in year two", "outcome == 'hh' and group != 'li5pt' and event_year == 2", 3, 3)
     for figure, expected_count in [("3", 120), ("4", 60)]:
         baseline = effects.loc[effects.figure.eq(figure)]
         overlap = baseline.low_ci.le(baseline.vb_high_ci) & baseline.high_ci.ge(baseline.vb_low_ci)
@@ -135,6 +141,9 @@ def event_checks(tables, rows):
         ("4", "Highest group's year-six income share lower", "group == 'hi' and event_year == 6", "estimate < 0", 1),
         ("S11", "All four individual ethnicity groups lower in year three", "outcome == 'ind' and event_year == 3", "estimate < 0", 4),
         ("S13", "High-intensity under-25 at year six has one carer per outcome", "group == 'high_25' and event_year == 6", "n == 1", 2),
+        ("S15", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
+        ("S16", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
+        ("S16", "Year six has 17 observations in each 20+ hour panel", "panel in ['a','b','e','f'] and event_year == 6", "n == 17", 4),
         ("S19", "Previously employed lower throughout", "group in ['high_emp','low_emp'] and event_year >= 0", "estimate < 0", 14),
         ("S19", "Previously non-employed higher throughout", "group in ['high_unemp','low_unemp'] and event_year >= 0", "estimate > 0", 14),
     ]:
@@ -318,9 +327,46 @@ def baseline_weight_checks(panel, primary, rows):
                f"{equal}/{total}", (equal, total) == expected and total == len(roster))
 
 
+def robustness_checks(panel, primary, estimates, rows):
+    """Reconstruct the two samples independently and compare their plotted gaps."""
+    dated = panel.dropna(subset=["year"]).sort_values(["pidp", "year"])
+    first = dated.loc[dated.year.eq(dated.year_treated)].set_index("pidp").wave
+    relative = dated.wave - dated.pidp.map(first)
+    post = dated.loc[dated.year.ge(dated.year_treated)]
+    repeated = post.groupby("pidp").treated.cummin().groupby(post.pidp).sum()
+    effects = pd.read_csv(estimates / "effect_estimates.csv").set_index(["figure", "panel", "event_year"]).sort_index()
+    for n, before, after, expected in [(3, "S15", "S21", (5795, 5805)), (5, "S16", "S22", (3241, 3253))]:
+        waves = dated.loc[relative.between(-n, -1)].groupby("pidp").wave.nunique()
+        for outcome, letters, total in zip(("ind", "hh"), ("abcd", "efgh"), expected, strict=True):
+            counts = []
+            for band, letter in zip(("hi", "mhi", "mli", "li"), letters, strict=True):
+                name = f"{outcome}_inc_deflated_{band}"
+                base = pd.read_csv(primary / f"treats_{name}.csv", index_col=0, nrows=0).columns.astype(int)
+                gaps = pd.read_csv(primary / f"w_diffs_{name}.csv", index_col=0).loc[-8:6]
+                gaps.columns = base
+                for fig, suffix, eligible in [(before, f"_pre{n}", waves.eq(n)), (after, f"{n}pt", repeated.ge(n))]:
+                    ids = base[base.isin(eligible.index[eligible])]
+                    actual = pd.read_csv(primary / f"treats_{name}{suffix}.csv", index_col=0, nrows=0).columns.astype(int)
+                    subset = gaps[ids].dropna(how="all")
+                    summary = effects.loc[(fig, letter), :].sort_index()
+                    valid = (actual.equals(ids) and summary.index.equals(subset.index)
+                             and np.array_equal(summary.n, subset.count(axis=1))
+                             and np.allclose(summary.estimate, subset.mean(axis=1), rtol=0, atol=1e-10))
+                    if fig == before:
+                        counts.append(len(ids))
+                    else:
+                        paths = pd.read_parquet(estimates / f"si_figure_{fig[1:]}/panel_{letter}.parquet")
+                        valid = (valid and np.array_equal(paths.event_year, summary.index)
+                                 and np.allclose(paths.observed_minus_synthetic, summary.estimate, atol=1e-10, rtol=0))
+                    record(rows, f"Figure {fig}", f"Panel {letter} uses the required interviews and baseline gaps",
+                           f"{len(actual)} carers", valid)
+            record(rows, f"Figure {before}", f"{outcome} carers with {n} complete pre-care waves",
+                   sum(counts), sum(counts) == total)
+
+
 def cohort_checks(data, tables, rows):
     columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
-               INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", *PREDICTORS]
+               INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", *PREDICTORS]
     panel = pd.read_parquet(data / "prepared/interviews.parquet", columns=columns)
     panel["pidp"] = pd.to_numeric(panel.pidp, errors="raise")
     dates = tuple(panel.date.agg(["min", "max"]).dt.strftime("%Y-%m"))
@@ -331,6 +377,7 @@ def cohort_checks(data, tables, rows):
     additional = data / "estimates/additional"
     primary = data / "estimates/primary"
     baseline_weight_checks(panel, primary, rows)
+    robustness_checks(panel, primary, tables, rows)
 
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)

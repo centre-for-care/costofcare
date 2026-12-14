@@ -5,6 +5,24 @@ import numpy as np
 import pandas as pd
 
 from src.stage_3_synthetic_controls.isc_lib import isc, sc
+from src.stage_3_synthetic_controls.fit_effects import robustness_samples
+
+
+class RobustnessSampleTest(unittest.TestCase):
+    def samples(self, waves, care):
+        frame = pd.DataFrame({"wave": waves, "year": np.array(waves) + 2008, "treated": care})
+        return set(dict(robustness_samples(frame, 2014)))
+
+    def test_preceding_waves_do_not_require_further_care(self):
+        self.assertEqual(self.samples([1, 2, 3, 4, 5, 6], [0, 0, 0, 0, 0, 1]), {"_pre3", "_pre5"})
+
+    def test_missing_wave_before_onset_allows_duration_only(self):
+        self.assertEqual(self.samples([1, 2, 3, 4, 6, 7, 9, 10, 11], [0, 0, 0, 0, 1, 1, 1, 1, 1]),
+                         {"3pt", "5pt"})
+
+    def test_interruption_ends_the_care_episode(self):
+        self.assertEqual(self.samples([1, 3, 4, 5, 6, 7, 8, 9, 10, 11], [0, 0, 0, 0, 1, 1, 1, 0, 1, 1]),
+                         {"_pre3", "3pt"})
 
 
 class IndividualSyntheticControlTest(unittest.TestCase):

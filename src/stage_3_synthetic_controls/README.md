@@ -8,4 +8,6 @@ In Daniel’s archived code, Stiofán Fordham’s `pysyncon` prepares the predic
 
 The original `sc` and `isc` entry points accept the coauthor’s case dictionaries. For example, `isc(samples, penalized=False, reduction=True, k_n=10, seed=2021)` applies the Figure S19 specification to preselected cases. The full survey build passes matched arrays to the same fitting routine so it can reuse donor panels across carers. [Stage 3 runner](fit_effects.py)
 
-From the project root, run `python -m unittest src.stage_3_synthetic_controls.test_isc` to check both fitting modes against results from Daniel’s archived code on a small example.
+S15 and S16 restrict baseline fits to carers with dated interviews in every UKHLS wave immediately before onset over a three-wave (`_pre3`) or five-wave (`_pre5`) window. Earlier interviews remain available for fitting. S21 and S22 independently select carers who report care at three (`3pt`) or five (`5pt`) successive interviews starting at onset. These reports can be separated by missed waves.
+
+From the project root, run `python -m unittest src.stage_3_synthetic_controls.test_isc` to check both fitting modes against results from Daniel’s archived code and test the two sample restrictions separately.

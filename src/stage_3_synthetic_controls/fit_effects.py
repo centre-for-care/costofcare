@@ -239,6 +239,21 @@ def write_fits(destination, outcome, suffix, records):
         frame.to_csv(destination / f"{key}_{outcome}_{suffix}.csv")
 
 
+def robustness_samples(case, onset):
+    """Apply the two restrictions independently to a carer's dated interviews."""
+    onset_wave = int(case.loc[case.year.eq(onset), "wave"].item())
+    earlier = set(case.loc[case.year.lt(onset), "wave"])
+    care = case.loc[case.year.ge(onset), "treated"]
+    for n in (3, 5):
+        # S15/S16 require the actual preceding waves, even if the carer stops
+        # caring immediately. Earlier observations still inform the same fit.
+        if earlier.issuperset(range(onset_wave - n, onset_wave)):
+            yield f"_pre{n}", ("treats", "w_diffs")
+        # S21/S22 require successive positive reports starting with onset.
+        if len(care) >= n and care.iloc[:n].eq(1).all():
+            yield f"{n}pt", SERIES
+
+
 def fit_model(data, model, output, seed, draws, *, employment_by_interview=False):
     treated, controls, bands = select_panel(data, model)
     if treated.empty or controls.empty:
@@ -281,10 +296,8 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
             if baseline and model.outcome != SHARE:
-                for n in (3, 5):
-                    consecutive = case.loc[case.year >= onset, "treated"].head(n)
-                    if len(consecutive)==n and consecutive.eq(1).all():
-                        records.setdefault(suffix + f"{n}pt", []).append((pid, events, {k:out[k] for k in SERIES}))
+                for restriction, keys in robustness_samples(case, onset):
+                    records.setdefault(suffix + restriction, []).append((pid, events, {k: out[k] for k in keys}))
         pool.available.cache_clear()
         pool.predictors.cache_clear()
     if not records:
@@ -346,7 +359,7 @@ def main():
             parser.error(f"{transformed_outcome} requires prepared panel fields {', '.join(sorted(absent))}. "
                          "Rebuild the panel with the matching gross/net survey income and OECD scale for an OECD variant.")
     eligibility_fields = {m.household_eligibility_field for m in selected if m.household_eligibility_field}
-    columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
+    columns = {"pidp", "wave", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
                "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
                "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes,
                *eligibility_fields}
