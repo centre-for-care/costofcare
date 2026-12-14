@@ -5,7 +5,44 @@ import numpy as np
 import pandas as pd
 
 from src.stage_3_synthetic_controls.isc_lib import isc, sc
-from src.stage_3_synthetic_controls.fit_effects import robustness_samples
+from src.stage_3_synthetic_controls.fit_effects import (
+    HOUSEHOLD, INDIVIDUAL, Model, employment_cohorts, robustness_samples,
+)
+
+
+class EmploymentSampleTest(unittest.TestCase):
+    def test_each_onset_has_its_own_pre_care_window(self):
+        employed = "employed"
+        other = "self-employed"
+        rows = []
+
+        def history(person, onset, statuses):
+            rows.extend((person, onset, year, status) for year, status in enumerate(statuses, 2010))
+
+        history(1, 2013, [employed, employed, employed, other, other])
+        history(2, 2014, [other, employed, employed, employed, other])
+        history(3, 2014, [employed, None, employed, employed, employed])
+        history(4, 2014, [employed, employed, other, employed, employed])
+        history(5, 2014, [employed] * 5)
+        history(6, None, [employed, employed, employed, other, other])
+        history(7, None, [other, employed, employed, employed, other])
+        history(8, None, [employed, None, employed, employed, employed])
+        panel = pd.DataFrame(rows, columns=["pidp", "year_treated", "year", "employed_3"])
+        # Person 5 has three earlier observations but missed event year -2.
+        panel = panel.loc[~(panel.pidp.eq(5) & panel.year.eq(2012))]
+        groups = list(employment_cohorts(panel[panel.pidp <= 5], panel[panel.pidp > 5], "emp"))
+        self.assertEqual(len(groups), 2)
+        for (carers, donors), (carer, donor) in zip(groups, [(1, 6), (2, 7)], strict=True):
+            self.assertEqual(carers.pidp.tolist(), [carer] * 5)
+            self.assertEqual(donors.pidp.tolist(), [donor] * 5)
+
+    def test_employment_models_use_baseline_income_fields(self):
+        for field in (INDIVIDUAL, HOUSEHOLD):
+            model = Model("employment", field, "emp")
+            self.assertEqual(model.source_outcome, Model("baseline", field, "").source_outcome)
+            self.assertEqual(model.outcome_label, field)
+            self.assertIsNone(model.household_eligibility_field)
+            self.assertEqual(model.window, 8)
 
 
 class RobustnessSampleTest(unittest.TestCase):

@@ -1,5 +1,8 @@
 # Changes to estimates
 
+- **Employment before care (Figures S19 and S20).** Both outcomes use employment in the three survey years immediately before the first care report. We require complete, consistent status in years −3, −2 and −1. Each donor must match the carer’s category in those same years. Later job changes are allowed. S19 previously used the three latest available interviews and a donor restriction pooled over multiple onset years. S20 previously grouped interviews by current status and used net equivalised household income. It now uses the baseline gross household total and the same unpenalised fit as S19. Table S1 describes the income measures.
+- **Revised samples and estimates.** S19 includes 4,879 carers and S20 includes 4,870. Among carers previously out of employment, the year-three labour income gap changed from +£12 to −£86 for 20+ hours and from +£91 to −£30 for fewer hours. For those previously employed, the year-six monthly labour income gaps are −£24 and −£222 respectively. The household income gaps are −£642 and −£322. For both outcomes, the higher-hours interval includes zero and the lower-hours interval lies below zero. The earlier comparison of donor counts for S19 used different cohorts and is available in the Git history.
+
 - **Number of pre-treatment observations.** Figures S15 and S16 now require at least three and five usable observations, respectively, in event years −8 to −1. Allowing gaps increases the individual income samples from 5,795 to 6,678 for S15 and from 3,241 to 3,882 for S16. The household income samples increase from 5,805 to 6,678 and from 3,253 to 3,895. At 50+ hours per week, the estimated monthly labour income shortfall in year two changes from £193 to £170 in S15 and from £122 to £124 in S16. The corresponding household shortfalls change from £149 to £142 and from £58 to £65. The baseline fits and the care-duration analyses in S21 and S22 are unchanged.
 
 ## Earlier changes
@@ -10,23 +13,6 @@
 - **Figures 3 and 4.** The analysis computes within-carer variances from the raw survey fits. Across 180 baseline event-year estimates, the largest change in either endpoint of the grey band was £0.8233 per month for individual income, £0.6650 for household income and 0.00485 percentage points for income share. Every grey band retained its previous inclusion or exclusion of zero, and each continued to overlap the corresponding across-carer interval.
 - **Figure S1.** Panels c and d now report the effective number of donors. This statistic measures how concentrated the fitted weights are and can be checked on another machine. At a pool size of 300 the means are 107.1 for individual and 57.4 for household income. The simulated fit and reuse results use the same ten seeded populations at all 19 pool sizes.
 - **Figure S18.** The simulation uses seed 2021, 57,337 eligible never-carer respondents and the observed schedules of 512 high-intensity carers. Of 500 simulated trajectories, 244 stay inside the 95% pointwise envelope in every plotted year, and 425 stay inside the 99% envelope (previously 248 and 420). The observed mean gap is below the lower 95% limit in years 0 through +6 and below the lower 99% limit in years 0 through +3. Pointwise envelopes describe each event year separately. [Placebo simulation](../src/stage_4_simulations/simulate_income_placebos.py)
-
-## Employment and donor selection in Figure S19
-
-Figure S19 uses the coauthor’s unpenalised synthetic-control weights for gross individual labour income, an eight-year window either side of onset and the paper’s common limit of ten records including the carer. There are six employment-by-intensity groups. The full build computes within-carer variance for each group using 50 seeded resamples per carer, drawn with replacement from that carer’s selected donors. The displayed 95% intervals use 1,000 draws across the carers observed in each event year. S20 uses a separate outcome, OECD-equivalised net household income, and defines employment at the current interview. The coauthor’s separate gross household-income tasks answer a different question.
-
-All 60 reported sample sizes are identical across the following versions, covering 5,555 carers. Relative to the coauthor’s unpenalised 15-record specification, 53 means change when rounded to whole pounds and six intervals change whether they include zero. The largest movement is £162 in the mean for high-intensity self-employed carers at year +4 and £240 in their lower interval limit at year +3. Relative to the earlier penalised ten-record version, 21 whole-pound means change, the largest movement in a mean is £18 and just one interval changes whether it includes zero. An independent comparison with the earlier group-level numerical results gives 51 changed whole-pound means and the same six changes in zero inclusion as the 15-record refit.
-
-| Employment before onset and weekly care hours | Event year | Earlier penalised 10, 95% CI in £ | Unpenalised 15, 95% CI in £ | Current unpenalised 10, 95% CI in £ |
-| --- | ---: | ---: | ---: | ---: |
-| Not employed, under 20 | −3 | −0.39 to +12.60 | +0.70 to +13.80 | −0.41 to +12.51 |
-| Self-employed, 20+ | 0 | −521.63 to −3.22 | −576.53 to −49.98 | −515.11 to +8.28 |
-| Self-employed, 20+ | +3 | −689.58 to +25.55 | −929.46 to −89.87 | −689.58 to +25.55 |
-| Self-employed, under 20 | −2 | +15.86 to +185.80 | −13.05 to +176.88 | +21.57 to +193.34 |
-| Self-employed, under 20 | +6 | −427.82 to −19.05 | −401.63 to +3.91 | −427.82 to −19.05 |
-| Employed, 20+ | +6 | −534.07 to −3.98 | −527.59 to +26.79 | −534.07 to −3.98 |
-
-For previously employed carers, the current estimates at year +6 are −£259 per month for 20+ hours and −£512 for under 20 hours. The intervals for both groups lie below zero. For high-intensity self-employed carers at year +3, eight interviews contribute. The estimated £336 loss has a 95% interval from a £690 loss to a £26 gain. An independent check ran the coauthor’s helper at the common ten-record limit on all 17 carers in that stratum. Across their 163 observed interview years, the largest difference from the analysis fitter was below £0.000000000001.
 
 ## Difference-in-differences and Figure S23
 

@@ -58,12 +58,14 @@ def event_checks(tables, rows):
         ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
         ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
-        ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
-        ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
-        ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
-        ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
-        ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
-        ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
+        ("S19", "ind", "high_emp"): {6: (-24, -312, 280, 55)},
+        ("S19", "ind", "low_emp"): {6: (-222, -300, -142, 774)},
+        ("S19", "ind", "high_semp"): {3: (-264, -521, -26, 8), 6: (-146, -605, 299, 5)},
+        ("S19", "ind", "high_unemp"): {3: (-86, -125, -56, 209)},
+        ("S19", "ind", "low_unemp"): {3: (-30, -56, -2, 1060)},
+        ("S20", HOUSEHOLD, "high_emp"): {6: (-642, -1612, 37, 54)},
+        ("S20", HOUSEHOLD, "low_emp"): {6: (-322, -463, -170, 772)},
+        ("S20", HOUSEHOLD, "high_semp"): {6: (6, -288, 275, 7)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -71,23 +73,6 @@ def event_checks(tables, rows):
             values = tuple(pd.to_numeric(row[["estimate", "low_ci", "high_ci", "n"]].iloc[:len(expected)]).round(
                 1 if outcome == "inc_share" else 0))
             record(rows, f"Figure {fig}", f"{outcome} {group}, year {year}: {expected}", values, values == expected)
-
-    # These six intervals change their inclusion of zero when the unpenalised
-    # employment models use ten nearest records instead of fifteen.
-    for group, year, expected in [
-        ("high_emp", 6, (-534.07, -3.98)), ("high_semp", 3, (-689.58, 25.55)),
-        ("high_semp", 0, (-515.11, 8.28)), ("low_semp", 6, (-427.82, -19.05)),
-        ("low_semp", -2, (21.57, 193.34)), ("low_unemp", -3, (-0.41, 12.51)),
-    ]:
-        bounds = indexed.loc[("S19", "ind", group, year), ["low_ci", "high_ci"]]
-        actual = tuple(pd.to_numeric(bounds).round(2))
-        record(rows, "Figure S19", f"{group}, year {year}, survey-refit 95% interval",
-               actual, actual == expected)
-    not_employed = effects.query("figure == 'S19' and outcome == 'ind' and group == 'low_unemp'").set_index("event_year").sort_index()
-    record(rows, "Figure S19", "Lower-hours previously non-employed: positive mean gaps throughout, interval includes zero only at −3",
-           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.29
-           and not_employed.index.tolist() == list(range(-3, 7)) and not_employed.estimate.gt(0).all()
-           and not_employed.index[not_employed.low_ci.le(0)].tolist() == [-3])
 
     # Historical file names do not always identify the income measured. Check the
     # panel-level definitions that accompany the plotted estimates.
@@ -98,15 +83,13 @@ def event_checks(tables, rows):
         observed = list(panel_outcomes.itertuples(index=False, name=None))
         record(rows, f"Figure {figure}", "Net personal or net unequivalised household income in each panel",
                observed, sorted(observed) == sorted(setting_outcomes.items()))
-    for figure, outcome, timing in [
-        ("S19", "ind", "last_three_pre_care_interviews"),
-        ("S20", "hh_inc_net_oecd_deflated", "current_interview"),
-    ]:
+    for figure, outcome in [("S19", "ind"), ("S20", HOUSEHOLD)]:
         subset = effects.loc[effects.figure.eq(figure)]
         labels = subset[["outcome", "employment_timing"]].drop_duplicates()
-        observed = list(labels.itertuples(index=False, name=None))
+        actual = list(labels.itertuples(index=False, name=None))
         record(rows, f"Figure {figure}", "Income definition and timing of employment classification",
-               observed, observed == [(outcome, timing)] and set(subset.panel) == set("abcdef"))
+               actual, actual == [(outcome, "same_status_at_minus_3_minus_2_minus_1")]
+               and set(subset.panel) == set("abcdef"))
 
     def check(fig, label, expression, expected_hits, expected_rows):
         selection = effects.loc[effects.figure.eq(fig)].query(expression)
@@ -145,7 +128,10 @@ def event_checks(tables, rows):
         ("S16", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
         ("S16", "Year six has 17 observations in each 20+ hour panel", "panel in ['a','b','e','f'] and event_year == 6", "n == 17", 4),
         ("S19", "Previously employed lower throughout", "group in ['high_emp','low_emp'] and event_year >= 0", "estimate < 0", 14),
-        ("S19", "Previously non-employed higher throughout", "group in ['high_unemp','low_unemp'] and event_year >= 0", "estimate > 0", 14),
+        ("S19", "Lower-intensity non-employed and self-employed pre-care gaps above zero",
+         "group in ['low_unemp','low_semp'] and event_year < 0", "low_ci > 0", 6),
+        ("S19", "Previously non-employed labour gaps below zero at year three",
+         "group in ['high_unemp','low_unemp'] and event_year == 3", "high_ci < 0", 2),
     ]:
         subset = effects.loc[effects.figure.eq(fig)].query(query)
         count = len(subset.query(direction))
@@ -363,8 +349,43 @@ def robustness_checks(panel, primary, estimates, rows):
                    sum(counts), sum(counts) == total)
 
 
+def employment_checks(panel, additional, estimates, rows):
+    """Check fixed pre-care groups and the observed income in each fitted panel."""
+    carers = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()].copy()
+    carers["event"] = carers.year - carers.year_treated
+    status = carers.loc[carers.event.isin([-3, -2, -1])].pivot(
+        index="pidp", columns="event", values="employed_3")
+    hours = carers.loc[carers.event.eq(0)].set_index("pidp").aidhrs_recoded_4
+    groups = {"unemp": "unemployed", "semp": "self-employed", "emp": "employed"}
+    bands = {"high": ["20-49", "50+"], "low": ["0-4", "5-19"]}
+    for fig, field, size in [("S19", INDIVIDUAL, 4879), ("S20", HOUSEHOLD, 4870)]:
+        observed = carers.pivot(index="event", columns="pidp", values=field).loc[-8:8]
+        published = pd.read_csv(estimates / f"{fig}_estimates.csv")
+        members = []
+        for group, label in groups.items():
+            for band, allowed in bands.items():
+                suffix = f"{field}_{band}_{group}.csv"
+                values = pd.read_csv(additional / f"treats_{suffix}", index_col=0)
+                ids = values.columns.astype(int)
+                members.extend(ids)
+                match = status.reindex(ids).eq(label).fillna(False).all().all()
+                outcome = observed.reindex(index=values.index, columns=ids)
+                gaps = pd.read_csv(additional / f"w_diffs_{suffix}", index_col=0).loc[-3:6]
+                series = published.loc[published.group.eq(f"{band}_{group}")].set_index("event_year")
+                valid = (match and hours.reindex(ids).isin(allowed).all()
+                         and np.allclose(values, outcome, rtol=0, atol=1e-9, equal_nan=True)
+                         and series.index.equals(gaps.index)
+                         and np.array_equal(series.n, gaps.count(axis=1))
+                         and series.loc[-3:0, "n"].eq(len(ids)).all()
+                         and np.allclose(series.estimate, gaps.mean(axis=1), rtol=0, atol=1e-9))
+                record(rows, f"Figure {fig}", f"{band}_{group} pre-care status, income and plotted gaps",
+                       len(ids), valid)
+        record(rows, f"Figure {fig}", "Unique carers with one fixed employment and intensity group",
+               len(set(members)), len(members) == len(set(members)) == size)
+
+
 def cohort_checks(data, tables, rows):
-    columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
+    columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated", "employed_3",
                INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", *PREDICTORS]
     panel = pd.read_parquet(data / "prepared/interviews.parquet", columns=columns)
     panel["pidp"] = pd.to_numeric(panel.pidp, errors="raise")
@@ -381,15 +402,7 @@ def cohort_checks(data, tables, rows):
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)
 
-    employment = {
-        group: set().union(*(respondents(additional / f"treats_hh_inc_deflated_{band}_{group}.csv")
-                             for band in ("low", "high")))
-        for group in ("emp", "semp", "unemp")
-    }
-    membership = pd.Series([pid for ids in employment.values() for pid in ids]).value_counts()
-    record(rows, "Figure S20", "7,599 carers, 208 appearing in two employment groups",
-           membership.value_counts().to_dict(),
-           len(membership) == 7599 and membership.eq(2).sum() == 208 and membership.max() == 2)
+    employment_checks(panel, additional, tables, rows)
 
     onset = panel.loc[panel.year.eq(panel.year_treated)].drop_duplicates("pidp").set_index("pidp")
     intensity = {"high": {"20-49", "50+"}, "low": {"0-4", "5-19"}}
