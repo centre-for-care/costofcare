@@ -63,8 +63,8 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
         ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
         ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
-        ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
-        ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
+        ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-161, -294, -34, 58)},
+        ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-161, -211, -108, 800)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -73,8 +73,7 @@ def event_checks(tables, rows):
                 1 if outcome == "inc_share" else 0))
             record(rows, f"Figure {fig}", f"{outcome} {group}, year {year}: {expected}", values, values == expected)
 
-    # Check selected seeded bounds to the penny. Whole-pound rounding would
-    # conceal the positive lower limit for S20a in year one.
+    # Check selected seeded bounds to the penny.
     for figure, outcome, group, year, expected in [
         ("S19", "ind", "high_emp", 6, (-534.07, -3.98)),
         ("S19", "ind", "high_semp", 3, (-689.58, 25.55)),
@@ -82,7 +81,7 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
         ("S19", "ind", "low_semp", -2, (21.57, 193.34)),
         ("S19", "ind", "low_unemp", -3, (-0.41, 12.51)),
-        ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (0.15, 71.67)),
+        ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (-8.30, 72.38)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
         actual = tuple(pd.to_numeric(bounds).round(2))
@@ -105,7 +104,7 @@ def event_checks(tables, rows):
                observed, sorted(observed) == sorted(setting_outcomes.items()))
     for figure, outcome, timing in [
         ("S19", "ind", "last_three_pre_care_interviews"),
-        ("S20", "hh_inc_net_oecd_deflated", "current_interview"),
+        ("S20", "hh_inc_net_oecd_deflated", "last_three_pre_care_interviews"),
     ]:
         subset = effects.loc[effects.figure.eq(figure)]
         labels = subset[["outcome", "employment_timing"]].drop_duplicates()
@@ -376,7 +375,7 @@ def robustness_checks(panel, primary, estimates, rows):
 
 def cohort_checks(data, tables, rows):
     columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
-               INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", *PREDICTORS]
+               INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", "reindex", "employed_3", *PREDICTORS]
     panel = pd.read_parquet(data / "prepared/interviews.parquet", columns=columns)
     panel["pidp"] = pd.to_numeric(panel.pidp, errors="raise")
     dates = tuple(panel.date.agg(["min", "max"]).dt.strftime("%Y-%m"))
@@ -392,18 +391,29 @@ def cohort_checks(data, tables, rows):
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)
 
-    # Both plots begin at −3. Check the longer fitting histories separately.
-    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (7599, 208, 0))]:
+    # Reconstruct each carer's fixed group from the three latest observed pre-care interviews.
+    pre = (panel.loc[panel["reindex"].lt(0), ["pidp", "reindex", "employed_3"]]
+           .sort_values(["pidp", "reindex"], ascending=[True, False]).groupby("pidp").head(3))
+    grouped = pre.groupby("pidp")
+    stable = grouped.size().eq(3) & grouped.employed_3.nunique().eq(1)
+    status = pre.drop_duplicates("pidp").set_index("pidp").employed_3.where(stable)
+    labels = {"emp": "employed", "semp": "self-employed", "unemp": "unemployed"}
+    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (5384, 0, 0))]:
+        classified = 0
         members = []
         early = 0
         for group in EMPLOYMENT_GROUPS:
             incomes = pd.read_csv(additional / f"treats_{outcome}_inc_deflated_{group}.csv", index_col=0)
             members.extend(incomes.columns)
+            label = labels[group.split("_")[1]]
+            classified += int(status.reindex(incomes.columns.astype(int)).eq(label).sum())
             early += int(incomes.loc[incomes.index < -8].notna().any().sum())
+        record(rows, f"Figure {figure}", "Carers in their pre-care employment group",
+               classified, classified == len(members))
         counts = pd.Series(members).value_counts()
         observed = (len(counts), int(counts.eq(2).sum()), early)
         record(rows, f"Figure {figure}", "Carers, carers in two groups, and fitted histories extending before year −8",
-               observed, observed == expected and counts.max() <= 2)
+               observed, observed == expected and counts.max() == 1)
 
     onset = panel.loc[panel.year.eq(panel.year_treated)].drop_duplicates("pidp").set_index("pidp")
     intensity = {"high": {"20-49", "50+"}, "low": {"0-4", "5-19"}}

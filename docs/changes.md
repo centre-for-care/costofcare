@@ -13,9 +13,11 @@
 
 ## Employment status in Figures S19 and S20
 
-Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). S19 classifies carers using their three latest pre-care interviews and fits gross labour income. S20 classifies each interview separately and fits OECD-equivalised net household income. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
+Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits OECD-equivalised net household income and includes health. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
 
-### Applying the baseline fitting window and weighting rule
+S20 now includes 5,384 carers, each in one employment group. The previous version classified each interview separately, so 208 of 7,599 carers contributed to two groups. The comparisons below describe that earlier version of S20.
+
+### Earlier changes to the baseline fitting window and weighting rule
 
 Both models now rank donors and fit weights using observed years −8 to −1. S19 previously used the full pre-care history and unpenalised weights. S20 already used the baseline window and weighting rule. The employment groups, outcomes, care hours, covariates and bootstrap seed are unchanged.
 

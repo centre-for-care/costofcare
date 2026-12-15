@@ -41,14 +41,20 @@ class EmploymentModelTest(unittest.TestCase):
             INDIVIDUAL: ids + 100., NET_EQUIVALISED: ids + 200.,
             **{key: 0. for key in fit_effects.PREDICTORS},
         })
+        # Both figures must retain the follow-up after a carer stops working.
+        frame.loc[(ids < 2) & (events == 1), "employed_3"] = "unemployed"
         for outcome in (INDIVIDUAL, HOUSEHOLD):
             with (
                 self.subTest(outcome=outcome),
+                patch.object(fit_effects, "DonorPanel", wraps=fit_effects.DonorPanel) as pool,
                 patch.object(fit_effects, "fit_case", wraps=fit_effects.fit_case) as fit,
                 patch.object(fit_effects, "write_fits"),
             ):
                 fit_effects.fit_model(frame, Model("employment", outcome, "emp"), Path(), 2021, 0)
                 self.assertEqual(fit.call_count, 2)
+                features = pool.call_args.args[1]
+                self.assertNotIn("employed_num", features)
+                self.assertEqual("health" in features, outcome == HOUSEHOLD)
                 for call in fit.call_args_list:
                     self.assertEqual(call.args[0].shape[0], 10)
                     np.testing.assert_array_equal(call.args[1], [-8, -4, -1, 0, 1])

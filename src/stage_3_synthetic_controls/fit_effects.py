@@ -5,9 +5,9 @@ build uses 50 within-carer donor draws for the baseline variances. Each carer's
 random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use net personal and net
-unequivalised household incomes. S19 fits gross labour income by pre-care
-employment status. S20 fits equivalised net household income by employment
-at interview and includes health. Both use the baseline penalised weights,
+unequivalised household incomes. S19 and S20 group carers using their three
+latest pre-care interviews. S19 fits gross labour income. S20 fits equivalised
+net household income and includes health. Both use baseline penalised weights,
 up to nine donors and the observed pre-care years from -8 to -1.
 """
 import argparse
@@ -111,7 +111,7 @@ def models():
 
 
 def employment_cohorts(treated, controls, group, *, by_interview=False):
-    """Select stable pre-care groups, or stratify observations by interview status for S20."""
+    """Use stable pre-care groups for S19 and S20. Interview-level grouping is diagnostic only."""
     label = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}[group]
     if by_interview:
         return treated.loc[treated.employed_3.eq(label)], controls.loc[controls.employed_3.eq(label)]
@@ -266,13 +266,14 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
     window = 8 if employment_by_interview else model.window
-    employment_by_interview = employment_by_interview or model.household_employment
+    # S20 retains health in matching regardless of when employment is measured.
+    household_match = model.household_employment or employment_by_interview
     # Employment defines the strata. A redundant constant predictor would
     # force the solver to return uniform weights in otherwise variable groups.
-    if model.labour_employment or employment_by_interview:
+    if model.labour_employment or household_match:
         omit = {"employed_num"}
     predictors = [p for p in PREDICTORS if p not in omit]
-    if model.family == "health" or employment_by_interview:
+    if model.family == "health" or household_match:
         predictors.append("health")
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
@@ -329,8 +330,8 @@ def main():
                              "Writes under household-variants/FAMILY/VARIANT/ within the output directory.")
     parser.add_argument("--employment-by-interview", action="store_true",
                         help="For a household employment variant, group carer and donor interviews by their "
-                             "current employment status, include health and fit within eight years of onset "
-                             "as in S20. Writes to a separate by-interview subdirectory.")
+                             "current employment status, include health and fit within eight years of onset. "
+                             "Writes to a separate by-interview subdirectory.")
     parser.add_argument("--donor-draws", type=int, choices=(0,50), default=50,
                         help="Use 0 for point estimates and placebos only, or 50 for newly seeded donor variance estimates")
     args = parser.parse_args()
