@@ -11,22 +11,37 @@
 - **Figure S1.** Panels c and d now report the effective number of donors. This statistic measures how concentrated the fitted weights are and can be checked on another machine. At a pool size of 300 the means are 107.1 for individual and 57.4 for household income. The simulated fit and reuse results use the same ten seeded populations at all 19 pool sizes.
 - **Figure S18.** The simulation uses seed 2021, 57,337 eligible never-carer respondents and the observed schedules of 512 high-intensity carers. Of 500 simulated trajectories, 244 stay inside the 95% pointwise envelope in every plotted year, and 425 stay inside the 99% envelope (previously 248 and 420). The observed mean gap is below the lower 95% limit in years 0 through +6 and below the lower 99% limit in years 0 through +3. Pointwise envelopes describe each event year separately. [Placebo simulation](../src/stage_4_simulations/simulate_income_placebos.py)
 
-## Employment and donor selection in Figure S19
+## Employment status in Figures S19 and S20
 
-Figure S19 uses the coauthor’s unpenalised synthetic-control weights for gross individual labour income, an eight-year window either side of onset and the paper’s common limit of ten records including the carer. There are six employment-by-intensity groups. The full build computes within-carer variance for each group using 50 seeded resamples per carer, drawn with replacement from that carer’s selected donors. The displayed 95% intervals use 1,000 draws across the carers observed in each event year. S20 uses a separate outcome, OECD-equivalised net household income, and defines employment at the current interview. The coauthor’s separate gross household-income tasks answer a different question.
+The estimates use the November employment specifications. S19 classifies carers using their three latest pre-care interviews and fits gross labour income with up to 14 donors over the full available pre-care history. S20 classifies each interview separately and fits OECD-equivalised net household income with up to nine donors. Both models group observations by employment status and omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
 
-All 60 reported sample sizes are identical across the following versions, covering 5,555 carers. Relative to the coauthor’s unpenalised 15-record specification, 53 means change when rounded to whole pounds and six intervals change whether they include zero. The largest movement is £162 in the mean for high-intensity self-employed carers at year +4 and £240 in their lower interval limit at year +3. Relative to the earlier penalised ten-record version, 21 whole-pound means change, the largest movement in a mean is £18 and just one interval changes whether it includes zero. An independent comparison with the earlier group-level numerical results gives 51 changed whole-pound means and the same six changes in zero inclusion as the 15-record refit.
+### Comparison with 20 November
 
-| Employment before onset and weekly care hours | Event year | Earlier penalised 10, 95% CI in £ | Unpenalised 15, 95% CI in £ | Current unpenalised 10, 95% CI in £ |
-| --- | ---: | ---: | ---: | ---: |
-| Not employed, under 20 | −3 | −0.39 to +12.60 | +0.70 to +13.80 | −0.41 to +12.51 |
-| Self-employed, 20+ | 0 | −521.63 to −3.22 | −576.53 to −49.98 | −515.11 to +8.28 |
-| Self-employed, 20+ | +3 | −689.58 to +25.55 | −929.46 to −89.87 | −689.58 to +25.55 |
-| Self-employed, under 20 | −2 | +15.86 to +185.80 | −13.05 to +176.88 | +21.57 to +193.34 |
-| Self-employed, under 20 | +6 | −427.82 to −19.05 | −401.63 to +3.91 | −427.82 to −19.05 |
-| Employed, 20+ | +6 | −534.07 to −3.98 | −527.59 to +26.79 | −534.07 to −3.98 |
+All 120 event-year sample sizes and all means rounded to the nearest pound match the November results. The largest absolute difference in a monthly mean is less than £0.007. Two means differ by a penny after rounding, S19e at year −3 and S19f at onset.
 
-For previously employed carers, the current estimates at year +6 are −£259 per month for 20+ hours and −£512 for under 20 hours. The intervals for both groups lie below zero. For high-intensity self-employed carers at year +3, eight interviews contribute. The estimated £336 loss has a 95% interval from a £690 loss to a £26 gain. An independent check ran the coauthor’s helper at the common ten-record limit on all 17 carers in that stratum. Across their 163 observed interview years, the largest difference from the analysis fitter was below £0.000000000001.
+The original bootstrap draws are unavailable. Each panel now uses seed 2021 and 1,000 bootstrap samples of carers per year. Two pointwise 95% intervals change whether they include zero. Applying the same seed to the November income gaps produces both changes, so these borderline results are sensitive to the bootstrap draws.
+
+| Panel | Weekly hours at onset | Event year | Monthly gap | New 95% interval | Included zero in November |
+| --- | --- | ---: | ---: | ---: | --- |
+| S19d, previously self-employed | Under 20 | +6 | −£215.20 | −£401.63 to +£3.91 | No |
+| S20a, not employed at interview | 20+ | +1 | +£36.30 | +£0.15 to +£71.67 | Yes |
+
+### Comparison with the previous December build
+
+The previous S19 fit used a ten-record search and limited the fitting window to eight years on each side of onset. The revised fit retains all 5,555 carers. Of the 60 monthly means, 51 change when rounded to the nearest pound. The largest change is £162 for previously self-employed carers providing at least 20 hours per week in year +4. Six pointwise intervals change whether they include zero.
+
+| Employment before onset and weekly care hours | Event year | Previous S19 interval (£) | Revised S19 interval (£) |
+| --- | ---: | ---: | ---: |
+| Not employed, under 20 | −3 | −0.41 to +12.51 | +0.65 to +13.79 |
+| Self-employed, 20+ | 0 | −515.11 to +8.28 | −559.36 to −44.82 |
+| Self-employed, 20+ | +3 | −689.58 to +25.55 | −929.46 to −89.87 |
+| Self-employed, under 20 | −2 | +21.57 to +193.34 | −13.41 to +178.68 |
+| Self-employed, under 20 | +6 | −427.82 to −19.05 | −401.63 to +3.91 |
+| Employed, 20+ | +6 | −534.07 to −3.98 | −527.59 to +26.79 |
+
+For previously employed carers, the estimated monthly labour-income gap in year +6 changes from −£259 to −£243 for 20+ hours and from −£512 to −£507 for under 20 hours. Only the interval for the latter group excludes zero.
+
+For S20, removing the binary employment predictor changes the monthly means by less than £0.06. All 60 means agree to the nearest pound and each interval retains its previous inclusion or exclusion of zero.
 
 ## Difference-in-differences and Figure S23
 

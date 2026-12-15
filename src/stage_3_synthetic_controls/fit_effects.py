@@ -5,10 +5,11 @@ build uses 50 within-carer donor draws for the baseline variances. Each carer's
 random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use net personal and net
-unequivalised household incomes. S19 fits gross labour income by employment
-status before care with unpenalized weights and the common ten-record neighbour search. S20 fits equivalised net household income by employment
-status at interview, including health and using an eight-year window on each
-side of onset.
+unequivalised household incomes. S19 fits gross labour income by pre-care
+employment status with unpenalised weights, a 15-record neighbour search and
+the full interview history. S20 fits equivalised net household income by
+employment at interview, including health and using an eight-year window
+on each side of onset.
 """
 import argparse
 from dataclasses import dataclass
@@ -60,6 +61,15 @@ class Model:
         return self.family == "employment" and self.outcome == HOUSEHOLD
 
     @property
+    def labour_employment(self):
+        return self.family == "employment" and self.outcome == INDIVIDUAL
+
+    @property
+    def neighbour_records(self):
+        # The November S19 fit includes the carer and up to fourteen donors.
+        return 15 if self.labour_employment else NEIGHBOUR_RECORDS
+
+    @property
     def source_outcome(self):
         if self.family == "setting":
             if self.outcome == INDIVIDUAL:
@@ -87,7 +97,7 @@ class Model:
 
     @property
     def window(self):
-        return 8 if self.primary or self.family in ("health", "equivalised") else None
+        return 8 if self.primary or self.household_employment or self.family in ("health", "equivalised") else None
 
 
 def models():
@@ -259,14 +269,15 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
         raise ValueError(f"No eligible carer/donor cohort for {model.family}, {model.source_outcome}."
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
-    individual_employment = model.family == "employment" and model.outcome == INDIVIDUAL
-    if individual_employment:
-        omit = {"employed_num"}
+    window = 8 if employment_by_interview else model.window
     employment_by_interview = employment_by_interview or model.household_employment
+    # Employment defines the strata. A redundant constant predictor would
+    # force the solver to return uniform weights in otherwise variable groups.
+    if model.labour_employment or employment_by_interview:
+        omit = {"employed_num"}
     predictors = [p for p in PREDICTORS if p not in omit]
     if model.family == "health" or employment_by_interview:
         predictors.append("health")
-    window = 8 if employment_by_interview or individual_employment else model.window
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
     records = {}
@@ -282,16 +293,16 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             if len(case) < 5:
                 continue
             onset = int(case.year_treated.iloc[0])
-            selection = pool.nearest(case, onset, window, NEIGHBOUR_RECORDS)
+            selection = pool.nearest(case, onset, window, model.neighbour_records)
             if selection is None:
                 continue
             values, events = selection
             weight = case.set_index("year").weight_yearx.reindex(events+onset).to_numpy(dtype=float)
             baseline = model.family == "baseline"
             out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
-                           draws if baseline or individual_employment else 0,
+                           draws if baseline or model.labour_employment else 0,
                            np.random.default_rng(np.random.SeedSequence([seed, int(pid)])),
-                           unpenalized=individual_employment)
+                           unpenalized=model.labour_employment)
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
             if baseline and model.outcome != SHARE:

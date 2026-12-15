@@ -21,6 +21,7 @@ def table_stem(number):
 
 
 BANDS = ["low", "medium_low", "medium_high", "high"]
+EMPLOYMENT_GROUPS = ["high_unemp", "low_unemp", "high_semp", "low_semp", "high_emp", "low_emp"]
 
 
 def record(rows, source, claim, observed, supported=True):
@@ -58,10 +59,10 @@ def event_checks(tables, rows):
         ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
         ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
-        ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
-        ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
-        ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
-        ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
+        ("S19", "ind", "high_emp"): {6: (-243, -528, 27, 60)},
+        ("S19", "ind", "low_emp"): {6: (-507, -597, -425, 815)},
+        ("S19", "ind", "high_semp"): {0: (-257, -559, -45, 17), 3: (-494, -929, -90, 8)},
+        ("S19", "ind", "low_semp"): {-2: (78, -13, 179, 241), 6: (-215, -402, 4, 68)},
         ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
         ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
     }
@@ -72,22 +73,26 @@ def event_checks(tables, rows):
                 1 if outcome == "inc_share" else 0))
             record(rows, f"Figure {fig}", f"{outcome} {group}, year {year}: {expected}", values, values == expected)
 
-    # These six intervals change their inclusion of zero when the unpenalised
-    # employment models use ten nearest records instead of fifteen.
-    for group, year, expected in [
-        ("high_emp", 6, (-534.07, -3.98)), ("high_semp", 3, (-689.58, 25.55)),
-        ("high_semp", 0, (-515.11, 8.28)), ("low_semp", 6, (-427.82, -19.05)),
-        ("low_semp", -2, (21.57, 193.34)), ("low_unemp", -3, (-0.41, 12.51)),
+    # Check selected seeded bounds to the penny. Whole-pound rounding would
+    # conceal the positive lower limit for S20a in year one.
+    for figure, outcome, group, year, expected in [
+        ("S19", "ind", "high_emp", 6, (-527.59, 26.79)),
+        ("S19", "ind", "high_semp", 3, (-929.46, -89.87)),
+        ("S19", "ind", "high_semp", 0, (-559.36, -44.82)),
+        ("S19", "ind", "low_semp", 6, (-401.63, 3.91)),
+        ("S19", "ind", "low_semp", -2, (-13.41, 178.68)),
+        ("S19", "ind", "low_unemp", -3, (0.65, 13.79)),
+        ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (0.15, 71.67)),
     ]:
-        bounds = indexed.loc[("S19", "ind", group, year), ["low_ci", "high_ci"]]
+        bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
         actual = tuple(pd.to_numeric(bounds).round(2))
-        record(rows, "Figure S19", f"{group}, year {year}, survey-refit 95% interval",
+        record(rows, f"Figure {figure}", f"{group}, year {year}, seeded 95% interval",
                actual, actual == expected)
     not_employed = effects.query("figure == 'S19' and outcome == 'ind' and group == 'low_unemp'").set_index("event_year").sort_index()
-    record(rows, "Figure S19", "Lower-hours previously non-employed: positive mean gaps throughout, interval includes zero only at −3",
-           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.29
+    record(rows, "Figure S19", "Previously non-employed carers providing 0–19 hours have positive gaps and intervals throughout",
+           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 6.46
            and not_employed.index.tolist() == list(range(-3, 7)) and not_employed.estimate.gt(0).all()
-           and not_employed.index[not_employed.low_ci.le(0)].tolist() == [-3])
+           and not_employed.low_ci.gt(0).all())
 
     # Historical file names do not always identify the income measured. Check the
     # panel-level definitions that accompany the plotted estimates.
@@ -106,7 +111,13 @@ def event_checks(tables, rows):
         labels = subset[["outcome", "employment_timing"]].drop_duplicates()
         observed = list(labels.itertuples(index=False, name=None))
         record(rows, f"Figure {figure}", "Income definition and timing of employment classification",
-               observed, observed == [(outcome, timing)] and set(subset.panel) == set("abcdef"))
+               observed, observed == [(outcome, timing)])
+        panels = subset.sort_values(["panel", "event_year"])
+        expected = [(letter, group, year) for letter, group in zip("abcdef", EMPLOYMENT_GROUPS, strict=True)
+                    for year in range(-3, 7)]
+        actual = list(panels[["panel", "group", "event_year"]].itertuples(index=False, name=None))
+        record(rows, f"Figure {figure}", "All six employment panels use the intended groups and years −3 through +6",
+               panels.groupby(["panel", "group"]).size().to_dict(), actual == expected)
 
     def check(fig, label, expression, expected_hits, expected_rows):
         selection = effects.loc[effects.figure.eq(fig)].query(expression)
@@ -381,15 +392,18 @@ def cohort_checks(data, tables, rows):
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)
 
-    employment = {
-        group: set().union(*(respondents(additional / f"treats_hh_inc_deflated_{band}_{group}.csv")
-                             for band in ("low", "high")))
-        for group in ("emp", "semp", "unemp")
-    }
-    membership = pd.Series([pid for ids in employment.values() for pid in ids]).value_counts()
-    record(rows, "Figure S20", "7,599 carers, 208 appearing in two employment groups",
-           membership.value_counts().to_dict(),
-           len(membership) == 7599 and membership.eq(2).sum() == 208 and membership.max() == 2)
+    # Both plots begin at −3. Check the longer fitting histories separately.
+    for figure, outcome, expected in [("S19", "ind", (5555, 0, 960)), ("S20", "hh", (7599, 208, 0))]:
+        members = []
+        early = 0
+        for group in EMPLOYMENT_GROUPS:
+            incomes = pd.read_csv(additional / f"treats_{outcome}_inc_deflated_{group}.csv", index_col=0)
+            members.extend(incomes.columns)
+            early += int(incomes.loc[incomes.index < -8].notna().any().sum())
+        counts = pd.Series(members).value_counts()
+        observed = (len(counts), int(counts.eq(2).sum()), early)
+        record(rows, f"Figure {figure}", "Carers, carers in two groups, and fitted histories extending before year −8",
+               observed, observed == expected and counts.max() <= 2)
 
     onset = panel.loc[panel.year.eq(panel.year_treated)].drop_duplicates("pidp").set_index("pidp")
     intensity = {"high": {"20-49", "50+"}, "low": {"0-4", "5-19"}}

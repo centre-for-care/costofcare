@@ -5,7 +5,36 @@ import numpy as np
 import pandas as pd
 
 from src.stage_3_synthetic_controls.isc_lib import isc, sc
-from src.stage_3_synthetic_controls.fit_effects import robustness_samples
+from src.stage_3_synthetic_controls.fit_effects import (
+    HOUSEHOLD, INDIVIDUAL, NET_EQUIVALISED, Model, employment_cohorts, robustness_samples,
+)
+
+
+class EmploymentModelTest(unittest.TestCase):
+    def test_employment_settings_do_not_change_baseline(self):
+        labour = Model("employment", INDIVIDUAL, "emp")
+        household = Model("employment", HOUSEHOLD, "emp")
+        self.assertEqual((labour.source_outcome, labour.neighbour_records, labour.window),
+                         (INDIVIDUAL, 15, None))
+        self.assertEqual((household.source_outcome, household.neighbour_records, household.window),
+                         (NET_EQUIVALISED, 10, 8))
+        for outcome in (INDIVIDUAL, HOUSEHOLD):
+            baseline = Model("baseline", outcome, "")
+            self.assertEqual((baseline.source_outcome, baseline.neighbour_records, baseline.window),
+                             (outcome, 10, 8))
+
+    def test_three_latest_interviews_and_current_interview_select_different_rows(self):
+        # The carer missed survey years and stopped paid work after onset.
+        cases = pd.DataFrame({
+            "pidp": [1] * 5, "year": [2009, 2011, 2013, 2014, 2015],
+            "reindex_year": [-3, -2, -1, 0, 1],
+            "employed_3": ["employed"] * 4 + ["unemployed"],
+        })
+        controls = cases.assign(pidp=2, employed_3="employed")
+        before, _ = employment_cohorts(cases, controls, "emp")
+        current, _ = employment_cohorts(cases, controls, "emp", by_interview=True)
+        self.assertEqual(before.year.tolist(), [2009, 2011, 2013, 2014, 2015])
+        self.assertEqual(current.year.tolist(), [2009, 2011, 2013, 2014])
 
 
 class RobustnessSampleTest(unittest.TestCase):
