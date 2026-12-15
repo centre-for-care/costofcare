@@ -76,6 +76,17 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables 2 S11
 ```
 
+If an existing checkout contains the earlier net-income fits, rerun the care-setting models before redrawing S5 and S6. Both versions use the same intermediate filenames. A full `./run.sh` run refits them automatically. To update just these outputs from an existing prepared panel and pooled fits, run
+
+```bash
+.venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family setting \
+    --root outputs/refit --output-dir outputs/refit/data/estimates
+.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S5 S6
+.venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables S1 S2
+```
+
+The release writes `si_figure_5.pdf` and `si_figure_6.pdf`. The manuscript uses the suffix `_gross.pdf` for these two files. Its original PDFs were rendered with Python 3.14.6, Matplotlib 3.11.0, NumPy 2.4.6, pandas 3.0.3 and SciPy 1.18.0. The pinned release environment reproduces the same counts and all 120 estimates and interval bounds to the penny. PDF font embedding and layout can differ between Matplotlib versions.
+
 | Figure or table | Calculation |
 | --- | --- |
 | Figure 1 | Illustrate how the carer and donors are aligned over event time and how their income trajectories are compared. |
@@ -83,7 +94,7 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 | Figures 3, 4 and S2, Tables 2 and S3–S5 | Fit individual synthetic controls for gross labour income, gross unequivalised household income and individual income share. Produce the four-band event-year gaps, income trajectories, prediction errors and average penalties. Table 2 also uses the subgroup fits below. |
 | S1 | Compare pre-care prediction error, effective donor counts and donor reuse for 19 pool sizes from 3 to 300. Fit the UKHLS benchmarks to the same 512 individual-income carers or 516 household-income carers at each size. Generate ten seeded random-walk populations, each with 25 treated cases and 1,000 candidate donors. |
 | S3, S4, S7 and S8 | Fit pooled intensity, split the highest band into 50–99 and 100+ hours, apply OECD equivalisation, and add long-term illness as a matching covariate. The S3, S4 and S8 household models require complete equivalised gross income histories but fit unequivalised gross household income. |
-| S5 and S6, Table S2 | Fit net personal and unequivalised net household income for care provided only inside or only outside the household at onset. Count contributing cases by event year, including the pooled comparison. |
+| S5 and S6, Table S2 | Fit gross labour income and gross unequivalised household income for care provided only inside or only outside the household at onset. The household sample requires a positive OECD equivalence scale. Table S2 counts contributing gross labour income cases by event year, including the pooled comparison. |
 | S9–S14, Tables S11–S16 | Refit by sex, ethnicity and age, using under 20 versus at least 20 hours at onset. Plot gaps and trajectories separately. Panels d and h in S9 use low-intensity men and in S11 use low-intensity non-White carers. |
 | S15 and S16 | Require at least three (S15) or five (S16) observations in the eight years before the first report of care. Gaps are allowed. Exclude year 0 from the count and retain every pre-care observation in the fitting window, regardless of subsequent care duration. Calculate monthly income gaps and pointwise bootstrap intervals. |
 | S21 and S22 | Select carers reporting care at the first three or five successive observed interviews from onset, allowing missed waves between reports. Use baseline pre-care eligibility. Plot income trajectories and export their gaps and intervals. |

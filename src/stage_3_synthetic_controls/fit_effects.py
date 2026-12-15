@@ -4,8 +4,8 @@ Run all tasks with --family all, or select one family at a time. The reference
 build uses 50 within-carer donor draws for the baseline variances. Each carer's
 random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
-complete equivalised income histories. S5 and S6 use net personal and net
-unequivalised household incomes. S19 and S20 group carers using their three
+complete equivalised income histories. S5 and S6 use gross labour income and gross
+unequivalised household income. S19 and S20 group carers using their three
 latest pre-care interviews. S19 fits gross labour income. S20 fits equivalised
 net household income and includes health. Both use baseline penalised weights,
 up to nine donors and the observed pre-care years from -8 to -1.
@@ -65,11 +65,6 @@ class Model:
 
     @property
     def source_outcome(self):
-        if self.family == "setting":
-            if self.outcome == INDIVIDUAL:
-                return "ind_inc_net_deflated"
-            if self.outcome == HOUSEHOLD:
-                return NET_HOUSEHOLD
         if self.household_employment:
             return NET_EQUIVALISED
         return self.outcome

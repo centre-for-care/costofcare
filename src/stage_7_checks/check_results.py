@@ -95,13 +95,6 @@ def event_checks(tables, rows):
 
     # Historical file names do not always identify the income measured. Check the
     # panel-level definitions that accompany the plotted estimates.
-    setting_outcomes = {"a": "ind_inc_net_deflated", "b": "hh_inc_net_deflated",
-                        "c": "ind_inc_net_deflated", "d": "hh_inc_net_deflated"}
-    for figure in ["S5", "S6"]:
-        panel_outcomes = effects.loc[effects.figure.eq(figure), ["panel", "outcome"]].drop_duplicates()
-        observed = list(panel_outcomes.itertuples(index=False, name=None))
-        record(rows, f"Figure {figure}", "Net personal or net unequivalised household income in each panel",
-               observed, sorted(observed) == sorted(setting_outcomes.items()))
     for figure, outcome, timing in [
         ("S19", "ind", "last_three_pre_care_interviews"),
         ("S20", "hh_inc_net_oecd_deflated", "last_three_pre_care_interviews"),
@@ -171,6 +164,14 @@ def event_checks(tables, rows):
 def table_checks(tables, estimates, panel, rows):
     def load(number):
         return pd.read_csv(tables / f"{table_stem(number)}.csv")
+
+    counts = load("S2").set_index("event_year")
+    for figure, setting in (("S5", "inside_only"), ("S6", "outside_only")):
+        panels = pd.read_csv(estimates / f"{figure}_estimates.csv")
+        for letter, band in (("a", "high"), ("c", "low")):
+            n = panels.loc[panels.panel.eq(letter)].set_index("event_year").n
+            record(rows, "Table S2", f"{setting} {band} counts match Figure {figure}{letter}",
+                   n.tolist(), n.equals(counts[f"{setting}_{band}"]))
 
     descriptors = load("1").set_index("measure")
     groups = ["0–4 hours", "5–19 hours", "20–49 hours", "50+ hours", "Never-carers"]
@@ -373,6 +374,27 @@ def robustness_checks(panel, primary, estimates, rows):
                    sum(counts), sum(counts) == total)
 
 
+def care_setting_checks(panel, additional, estimates, rows):
+    """Compare the fitted incomes with the survey panel because older net fits used the same filenames."""
+    dated = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()]
+    gross = dated.set_index(["pidp", dated.year - dated.year_treated])
+    for figure, setting in (("S5", "hhc"), ("S6", "xhhc")):
+        exported = pd.read_csv(estimates / f"{figure}_estimates.csv")
+        for letter, outcome, band in (("a", INDIVIDUAL, "high"), ("b", HOUSEHOLD, "high"),
+                                      ("c", INDIVIDUAL, "low"), ("d", HOUSEHOLD, "low")):
+            group = f"{band}_{setting}"
+            treated = pd.read_csv(additional / f"treats_{outcome}_{group}.csv", index_col=0).T
+            treated.index = treated.index.astype(int)
+            values = treated.stack()
+            observed = gross[outcome].reindex(values.index)
+            plotted = exported.loc[exported.panel.eq(letter)].sort_values("event_year")
+            valid = (len(values) > 0 and np.allclose(values, observed, rtol=0, atol=1e-8)
+                     and plotted.figure.eq(figure).all() and plotted.event_year.tolist() == list(range(-8, 7))
+                     and plotted.outcome.eq(outcome).all() and plotted.group.eq(group).all())
+            record(rows, f"Figure {figure}{letter}", f"Observed incomes and panel definition match {outcome}",
+                   f"{len(values)} interview values", valid)
+
+
 def cohort_checks(data, tables, rows):
     columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
                INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", "reindex", "employed_3", *PREDICTORS]
@@ -387,6 +409,7 @@ def cohort_checks(data, tables, rows):
     primary = data / "estimates/primary"
     baseline_weight_checks(panel, primary, rows)
     robustness_checks(panel, primary, tables, rows)
+    care_setting_checks(panel, additional, tables, rows)
 
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)

@@ -13,6 +13,16 @@ from src.stage_3_synthetic_controls.fit_effects import (
 )
 
 
+class CareSettingModelTest(unittest.TestCase):
+    def test_both_settings_use_gross_income_and_retain_household_eligibility(self):
+        for group in ("hhc", "xhhc"):
+            for outcome, eligibility in ((INDIVIDUAL, None), (HOUSEHOLD, "ieqmoecd_dv")):
+                with self.subTest(group=group, outcome=outcome):
+                    model = Model("setting", outcome, group)
+                    self.assertEqual(model.source_outcome, outcome)
+                    self.assertEqual(model.household_eligibility_field, eligibility)
+
+
 class EmploymentModelTest(unittest.TestCase):
     def test_employment_settings_do_not_change_baseline(self):
         labour = Model("employment", INDIVIDUAL, "emp")
