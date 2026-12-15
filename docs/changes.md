@@ -1,6 +1,6 @@
 # Changes to estimates
 
-- **Care setting.** Figures S5 and S6 now use gross labour income and gross unequivalised household income. Table S1 describes these measures. In Table S2, 59 of the 60 care-setting counts change from the previous net-income fits. The pooled counts and Figure S20’s equivalised net household income are unchanged.
+- **Care setting.** Figures S5 and S6 now use gross labour income and gross unequivalised household income. Table S1 describes these measures. In Table S2, 59 of the 60 care-setting counts change from the previous net-income fits. The pooled counts are unchanged.
 
 - **Number of pre-treatment observations.** Figures S15 and S16 now require at least three and five usable observations, respectively, in event years −8 to −1. Allowing gaps increases the individual income samples from 5,795 to 6,678 for S15 and from 3,241 to 3,882 for S16. The household income samples increase from 5,805 to 6,678 and from 3,253 to 3,895. At 50+ hours per week, the estimated monthly labour income shortfall in year two changes from £193 to £170 in S15 and from £122 to £124 in S16. The corresponding household shortfalls change from £149 to £142 and from £58 to £65. The baseline fits and the care-duration analyses in S21 and S22 are unchanged.
 
@@ -15,9 +15,11 @@
 
 ## Employment status in Figures S19 and S20
 
-Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits OECD-equivalised net household income and includes health. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
+Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits gross unequivalised household income and includes health. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
 
-S20 now includes 5,384 carers, each in one employment group. The previous version classified each interview separately, so 208 of 7,599 carers contributed to two groups. The comparisons below describe that earlier version of S20.
+Switching S20 from OECD-equivalised net household income to gross household income increases the sample from 5,384 to 5,488 carers. Each carer belongs to one employment group. Nine of the 60 pointwise intervals change whether they include zero. Table S1 now lists S20 under gross household income.
+
+An earlier version classified each interview separately, so 208 of 7,599 carers contributed to two groups. The comparisons below describe that earlier version of S20.
 
 ### Earlier changes to the baseline fitting window and weighting rule
 

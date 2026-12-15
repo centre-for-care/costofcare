@@ -63,8 +63,8 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
         ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
         ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
-        ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-161, -294, -34, 58)},
-        ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-161, -211, -108, 800)},
+        ("S20", HOUSEHOLD, "high_emp"): {6: (-776, -1725, -185, 59)},
+        ("S20", HOUSEHOLD, "low_emp"): {6: (-646, -785, -497, 810)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -81,7 +81,7 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
         ("S19", "ind", "low_semp", -2, (21.57, 193.34)),
         ("S19", "ind", "low_unemp", -3, (-0.41, 12.51)),
-        ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (-8.30, 72.38)),
+        ("S20", HOUSEHOLD, "high_unemp", 1, (-40.04, 182.34)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
         actual = tuple(pd.to_numeric(bounds).round(2))
@@ -97,7 +97,7 @@ def event_checks(tables, rows):
     # panel-level definitions that accompany the plotted estimates.
     for figure, outcome, timing in [
         ("S19", "ind", "last_three_pre_care_interviews"),
-        ("S20", "hh_inc_net_oecd_deflated", "last_three_pre_care_interviews"),
+        ("S20", HOUSEHOLD, "last_three_pre_care_interviews"),
     ]:
         subset = effects.loc[effects.figure.eq(figure)]
         labels = subset[["outcome", "employment_timing"]].drop_duplicates()
@@ -421,12 +421,21 @@ def cohort_checks(data, tables, rows):
     stable = grouped.size().eq(3) & grouped.employed_3.nunique().eq(1)
     status = pre.drop_duplicates("pidp").set_index("pidp").employed_3.where(stable)
     labels = {"emp": "employed", "semp": "self-employed", "unemp": "unemployed"}
-    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (5384, 0, 0))]:
+    # S20 retains the historical matrix filenames. Verify the fitted values against gross income.
+    carers = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()]
+    household_income = carers.set_index(["pidp", carers.year - carers.year_treated])[HOUSEHOLD]
+    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (5488, 0, 0))]:
         classified = 0
         members = []
         early = 0
         for group in EMPLOYMENT_GROUPS:
             incomes = pd.read_csv(additional / f"treats_{outcome}_inc_deflated_{group}.csv", index_col=0)
+            if figure == "S20":
+                values = incomes.T.rename(index=int).stack()
+                gross = household_income.reindex(values.index)
+                record(rows, f"Figure {figure}", f"{group} observed incomes match gross household income",
+                       f"{len(values)} interview values",
+                       len(values) > 0 and np.allclose(values, gross, rtol=0, atol=1e-8))
             members.extend(incomes.columns)
             label = labels[group.split("_")[1]]
             classified += int(status.reindex(incomes.columns.astype(int)).eq(label).sum())

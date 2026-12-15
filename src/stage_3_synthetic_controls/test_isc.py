@@ -9,7 +9,7 @@ import pandas as pd
 from src.stage_3_synthetic_controls.isc_lib import isc, nearest_controls, sc
 from src.stage_3_synthetic_controls import fit_effects
 from src.stage_3_synthetic_controls.fit_effects import (
-    HOUSEHOLD, INDIVIDUAL, NEIGHBOUR_RECORDS, NET_EQUIVALISED, Model, employment_cohorts, robustness_samples,
+    HOUSEHOLD, INDIVIDUAL, NEIGHBOUR_RECORDS, Model, employment_cohorts, robustness_samples,
 )
 
 
@@ -28,7 +28,12 @@ class EmploymentModelTest(unittest.TestCase):
         labour = Model("employment", INDIVIDUAL, "emp")
         household = Model("employment", HOUSEHOLD, "emp")
         self.assertEqual((labour.source_outcome, labour.window), (INDIVIDUAL, 8))
-        self.assertEqual((household.source_outcome, household.window), (NET_EQUIVALISED, 8))
+        self.assertEqual((household.source_outcome, household.window), (HOUSEHOLD, 8))
+        self.assertIsNone(household.household_eligibility_field)
+        gross_name = fit_effects.HOUSEHOLD_VARIANTS["gross"][1]
+        diagnostic = Model("employment", gross_name, "emp")
+        self.assertTrue(diagnostic.household_employment)
+        self.assertEqual((diagnostic.window, diagnostic.outcome_label), (household.window, gross_name))
         for outcome in (INDIVIDUAL, HOUSEHOLD):
             baseline = Model("baseline", outcome, "")
             self.assertEqual((baseline.source_outcome, baseline.window), (outcome, 8))
@@ -48,7 +53,7 @@ class EmploymentModelTest(unittest.TestCase):
             "year_treated": 2018, "year_treat_reindex": 5, "ever_treated": ids < 2,
             "aidhrs_recoded_4": np.where(ids == 0, "50+", "0-4"),
             "employed_3": "employed", "health": 0, "weight_yearx": 1.,
-            INDIVIDUAL: ids + 100., NET_EQUIVALISED: ids + 200.,
+            INDIVIDUAL: ids + 100., HOUSEHOLD: ids + 200.,
             **{key: 0. for key in fit_effects.PREDICTORS},
         })
         # Both figures must retain the follow-up after a carer stops working.

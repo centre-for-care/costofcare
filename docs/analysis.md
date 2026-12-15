@@ -76,12 +76,14 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables 2 S11
 ```
 
-If an existing checkout contains the earlier net-income fits, rerun the care-setting models before redrawing S5 and S6. Both versions use the same intermediate filenames. A full `./run.sh` run refits them automatically. To update just these outputs from an existing prepared panel and pooled fits, run
+If an existing checkout contains the earlier net-income fits, rerun the care-setting and household employment models before redrawing S5, S6 and S20. Both versions use the same intermediate filenames. A full `./run.sh` run refits them automatically. To update just these outputs from an existing prepared panel and pooled fits, run
 
 ```bash
 .venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family setting \
     --root outputs/refit --output-dir outputs/refit/data/estimates
-.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S5 S6
+.venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family employment --outcome hh_inc_deflated_raw \
+    --root outputs/refit --output-dir outputs/refit/data/estimates
+.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S5 S6 S20
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables S1 S2
 ```
 
@@ -101,7 +103,7 @@ The release writes `si_figure_5.pdf` and `si_figure_6.pdf`. The manuscript uses 
 | S17 | Reassign treatment to each member of the original matched set in turn. Fit weights using the remaining members, then average placebo gaps within sets and across carers. |
 | S18 | Resample never-carer respondent histories and assign placebo care on observed high-intensity carers’ interview schedules. Select nine donor records per placebo case, refit their weights and compare the 500 simulated event-year trajectories with the observed high-intensity individual-income series from Figure 3. |
 | S19 | Group 5,555 carers by employment status in the three latest pre-care interviews, allowing gaps. The latest status must be recorded and earlier recorded statuses must agree. Fit gross monthly labour income using the baseline window and weighting rule. The three interviews define the employment group only. |
-| S20 | Group 5,384 carers by pre-care employment status using the same rule as S19. Each carer contributes to one group. Fit net monthly household income divided by the modified OECD equivalence scale. Include health, use up to nine donors and fit penalised weights within eight years of onset. |
+| S20 | Group 5,488 carers by pre-care employment status using the same rule as S19. Each carer contributes to one group. Fit gross monthly household income without equivalisation, as in the household baseline. Include health, use up to nine donors and fit penalised weights within eight years of onset. |
 | S23 and Tables S6–S10 | Fit probit propensity scores, match interviews by nearest neighbour, and fit eight doubly robust difference-in-differences models in Stata. Export the effects, standard errors, sample sizes and joint pre-trend tests. Rerun post-match balance tests and Rosenbaum bounds for the matching claims in the supplement. |
 | Table S1 | Build the variable dictionary after checking the variable labels in both wave-a files. |
 

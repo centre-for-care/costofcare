@@ -11,7 +11,7 @@ The original `sc` and `isc` entry points accept the coauthor’s case dictionari
 Figures S19 and S20 use employment status to form groups and omit the binary employment indicator from the matching predictors. Both rank and weight up to nine donors (`k_n=10`) using observed event years −8 through −1. Both display years −3 through +6 and use 1,000 within-year bootstrap samples of carers for the pointwise 95% intervals.
 
 - **S19** groups carers by the three latest interviews before care began. Their latest status must be recorded and all recorded statuses in those interviews must agree. The model fits gross labour income. The three interviews define the group, and all observed pre-care years in the fitting window contribute to the fit.
-- **S20** uses the same pre-care employment rule as S19. The model fits OECD-equivalised net household income and includes health.
+- **S20** uses the same pre-care employment rule as S19. The model fits the same gross, unequivalised monthly household income as the baseline and includes health in matching.
 
 S15 and S16 select carers with at least three (`_pre3`) or five (`_pre5`) usable observations in event years −8 to −1. Gaps are allowed. A carer observed at −7, −5 and −2 qualifies for S15. Neither the onset interview nor interviews earlier than −8 count. All observed pre-care time points in the fitting window contribute to the same baseline fit. S21 and S22 independently select carers who report care at three (`3pt`) or five (`5pt`) successive interviews starting at onset. These reports can be separated by missed waves.
 

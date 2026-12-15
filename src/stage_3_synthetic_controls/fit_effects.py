@@ -6,8 +6,8 @@ random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use gross labour income and gross
 unequivalised household income. S19 and S20 group carers using their three
-latest pre-care interviews. S19 fits gross labour income. S20 fits equivalised
-net household income and includes health. Both use baseline penalised weights,
+latest pre-care interviews. S19 fits gross labour income. S20 fits gross
+unequivalised household income and includes health. Both use baseline penalised weights,
 up to nine donors and the observed pre-care years from -8 to -1.
 """
 import argparse
@@ -57,7 +57,8 @@ class Model:
 
     @property
     def household_employment(self):
-        return self.family == "employment" and self.outcome == HOUSEHOLD
+        # Diagnostic household variants use their own outcome names but the same S20 matching rule.
+        return self.family == "employment" and self.outcome != INDIVIDUAL
 
     @property
     def labour_employment(self):
@@ -65,8 +66,6 @@ class Model:
 
     @property
     def source_outcome(self):
-        if self.household_employment:
-            return NET_EQUIVALISED
         return self.outcome
 
     @property
@@ -80,7 +79,7 @@ class Model:
 
     @property
     def outcome_label(self):
-        if self.household_employment or (self.primary and self.outcome == HOUSEHOLD):
+        if self.outcome == HOUSEHOLD and (self.primary or self.household_employment):
             return EQUIVALISED
         return self.outcome
 
@@ -344,9 +343,6 @@ def main():
         base_outcome, transformed_outcome = HOUSEHOLD_VARIANTS[variant]
         equivalise = variant.endswith("-oecd")
         selected = [Model(m.family, transformed_outcome, m.subgroup) for m in selected if m.outcome == HOUSEHOLD]
-    elif any(m.household_employment for m in selected):
-        base_outcome, transformed_outcome = NET_HOUSEHOLD, NET_EQUIVALISED
-        equivalise = True
     outcomes = {m.source_outcome for m in selected}
     input_outcomes = outcomes.copy()
     if transformed_outcome:
