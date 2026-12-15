@@ -61,8 +61,8 @@ def event_checks(tables, rows):
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
         ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
         ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
-        ("S19", "ind", "high_semp"): {0: (-231, -522, -3, 17), 3: (-336, -690, 26, 8)},
-        ("S19", "ind", "low_semp"): {-2: (97, 16, 186, 241), 6: (-239, -428, -19, 68)},
+        ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
+        ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
         ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
         ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
     }
@@ -78,10 +78,10 @@ def event_checks(tables, rows):
     for figure, outcome, group, year, expected in [
         ("S19", "ind", "high_emp", 6, (-534.07, -3.98)),
         ("S19", "ind", "high_semp", 3, (-689.58, 25.55)),
-        ("S19", "ind", "high_semp", 0, (-521.63, -3.22)),
+        ("S19", "ind", "high_semp", 0, (-515.11, 8.28)),
         ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
-        ("S19", "ind", "low_semp", -2, (15.86, 185.80)),
-        ("S19", "ind", "low_unemp", -3, (-0.39, 12.60)),
+        ("S19", "ind", "low_semp", -2, (21.57, 193.34)),
+        ("S19", "ind", "low_unemp", -3, (-0.41, 12.51)),
         ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (0.15, 71.67)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
@@ -90,7 +90,7 @@ def event_checks(tables, rows):
                actual, actual == expected)
     not_employed = effects.query("figure == 'S19' and outcome == 'ind' and group == 'low_unemp'").set_index("event_year").sort_index()
     record(rows, "Figure S19", "Previously non-employed carers providing 0–19 hours have positive gaps throughout. Only the year −3 interval includes zero.",
-           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.32
+           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.29
            and not_employed.index.tolist() == list(range(-3, 7)) and not_employed.estimate.gt(0).all()
            and not_employed.index[not_employed.low_ci.le(0)].tolist() == [-3])
 
@@ -393,7 +393,7 @@ def cohort_checks(data, tables, rows):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)
 
     # Both plots begin at −3. Check the longer fitting histories separately.
-    for figure, outcome, expected in [("S19", "ind", (5555, 0, 960)), ("S20", "hh", (7599, 208, 0))]:
+    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (7599, 208, 0))]:
         members = []
         early = 0
         for group in EMPLOYMENT_GROUPS:

@@ -1,10 +1,13 @@
 """Regression cases from Daniel Valdenegro's sc at project commit 396536b."""
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from src.stage_3_synthetic_controls.isc_lib import isc, nearest_controls, sc
+from src.stage_3_synthetic_controls import fit_effects
 from src.stage_3_synthetic_controls.fit_effects import (
     HOUSEHOLD, INDIVIDUAL, NEIGHBOUR_RECORDS, NET_EQUIVALISED, Model, employment_cohorts, robustness_samples,
 )
@@ -14,7 +17,7 @@ class EmploymentModelTest(unittest.TestCase):
     def test_employment_settings_do_not_change_baseline(self):
         labour = Model("employment", INDIVIDUAL, "emp")
         household = Model("employment", HOUSEHOLD, "emp")
-        self.assertEqual((labour.source_outcome, labour.window), (INDIVIDUAL, None))
+        self.assertEqual((labour.source_outcome, labour.window), (INDIVIDUAL, 8))
         self.assertEqual((household.source_outcome, household.window), (NET_EQUIVALISED, 8))
         for outcome in (INDIVIDUAL, HOUSEHOLD):
             baseline = Model("baseline", outcome, "")
@@ -24,6 +27,32 @@ class EmploymentModelTest(unittest.TestCase):
         donors = np.arange(1., 21.)[:, None]
         selected = nearest_controls(donors, np.array([0.]), NEIGHBOUR_RECORDS)
         np.testing.assert_array_equal(selected, np.arange(9))
+
+    def test_employment_fits_use_baseline_weights_and_observed_pre_care_years(self):
+        # Two carers (one per hours group) and 12 never-carers, with a gap before onset.
+        years = np.array([-9, -8, -4, -1, 0, 1])
+        ids = np.repeat(np.arange(14), len(years))
+        events = np.tile(years, 14)
+        frame = pd.DataFrame({
+            "pidp": ids, "year": 2018 + events, "reindex_year": events,
+            "year_treated": 2018, "year_treat_reindex": 5, "ever_treated": ids < 2,
+            "aidhrs_recoded_4": np.where(ids == 0, "50+", "0-4"),
+            "employed_3": "employed", "health": 0, "weight_yearx": 1.,
+            INDIVIDUAL: ids + 100., NET_EQUIVALISED: ids + 200.,
+            **{key: 0. for key in fit_effects.PREDICTORS},
+        })
+        for outcome in (INDIVIDUAL, HOUSEHOLD):
+            with (
+                self.subTest(outcome=outcome),
+                patch.object(fit_effects, "fit_case", wraps=fit_effects.fit_case) as fit,
+                patch.object(fit_effects, "write_fits"),
+            ):
+                fit_effects.fit_model(frame, Model("employment", outcome, "emp"), Path(), 2021, 0)
+                self.assertEqual(fit.call_count, 2)
+                for call in fit.call_args_list:
+                    self.assertEqual(call.args[0].shape[0], 10)
+                    np.testing.assert_array_equal(call.args[1], [-8, -4, -1, 0, 1])
+                    self.assertFalse(call.kwargs.get("unpenalized", False))
 
     def test_three_latest_interviews_and_current_interview_select_different_rows(self):
         # The carer missed survey years and stopped paid work after onset.

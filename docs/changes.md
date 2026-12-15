@@ -13,9 +13,19 @@
 
 ## Employment status in Figures S19 and S20
 
-Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). S19 classifies carers using their three latest pre-care interviews and fits gross labour income over the full available pre-care history. S20 classifies each interview separately and fits OECD-equivalised net household income. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
+Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). S19 classifies carers using their three latest pre-care interviews and fits gross labour income. S20 classifies each interview separately and fits OECD-equivalised net household income. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
 
-### Changing only the donor limit
+### Applying the baseline fitting window and weighting rule
+
+Both models now rank donors and fit weights using observed years −8 to −1. S19 previously used the full pre-care history and unpenalised weights. S20 already used the baseline window and weighting rule. The employment groups, outcomes, care hours, covariates and bootstrap seed are unchanged.
+
+The baseline rule assigns equal weights when any predictor mean has zero variance across the carer and selected donors. This applies to 5,552 of 5,555 fits in S19 and 7,803 of 7,807 fits in S20. The remaining three and four fits, respectively, use the donor-distance penalty λ = 0.01. S20 includes 7,599 distinct carers, of whom 208 contribute to two groups.
+
+Relative to the [nine-donor fit before aligning the window and weights](https://github.com/centre-for-care/costofcare/tree/ff6be3c6d085c0fb22025039ae3f4492b9694c85), 20 of the 60 S19 means change when rounded to the nearest pound. The largest change is £18. One more 95% interval includes zero. At onset in panel c (previously self-employed, 20+ hours), the monthly gap changes from −£231 (−£522 to −£3) to −£221 (−£515 to +£8), based on 17 carers.
+
+Relative to the [original 14-donor S19 fit](https://github.com/centre-for-care/costofcare/tree/a5c5647a7987f5193b342341b023c3bd3cf78d5e), 51 of 60 S19 means change at whole-pound precision and six intervals change whether they include zero. The five other intervals are identified below. All sample sizes, all 18 tables and all 60 S20 estimates and intervals are unchanged.
+
+### Earlier comparison changing only the donor limit
 
 Reducing the S19 limit from 14 donors to nine preserves all 5,555 carers and all 60 event-year sample counts. The means change in 52 of 60 cases when rounded to pounds. The largest change is £162 for previously self-employed carers providing at least 20 hours per week in year +4. For previously employed carers in year +6, the monthly gap changes from −£243 to −£259 for 20+ hours and from −£507 to −£512 for under 20 hours. Both new intervals exclude zero.
 

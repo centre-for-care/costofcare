@@ -6,10 +6,9 @@ random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use net personal and net
 unequivalised household incomes. S19 fits gross labour income by pre-care
-employment status with unpenalised weights, up to nine donors and
-the full interview history. S20 fits equivalised net household income by
-employment at interview, including health and using an eight-year window
-on each side of onset.
+employment status. S20 fits equivalised net household income by employment
+at interview and includes health. Both use the baseline penalised weights,
+up to nine donors and the observed pre-care years from -8 to -1.
 """
 import argparse
 from dataclasses import dataclass
@@ -92,7 +91,9 @@ class Model:
 
     @property
     def window(self):
-        return 8 if self.primary or self.household_employment or self.family in ("health", "equivalised") else None
+        if self.primary or self.labour_employment or self.household_employment:
+            return 8
+        return 8 if self.family in ("health", "equivalised") else None
 
 
 def models():
@@ -296,8 +297,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             baseline = model.family == "baseline"
             out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
                            draws if baseline or model.labour_employment else 0,
-                           np.random.default_rng(np.random.SeedSequence([seed, int(pid)])),
-                           unpenalized=model.labour_employment)
+                           np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
             if baseline and model.outcome != SHARE:
