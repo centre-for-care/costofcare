@@ -118,6 +118,32 @@ class RobustnessSampleTest(unittest.TestCase):
         frame = pd.DataFrame({"year": 2018 + times, "treated": care})
         return set(dict(robustness_samples(frame, 2018, times[abs(times) <= 8])))
 
+    def test_survey_weight_support_is_specific_to_each_care_duration(self):
+        # Only the third carer has positive weight at -7, and care stops after three reports.
+        years = np.array([-7, -6, 0, 1, 2, 3, 4])
+        ids = np.repeat(np.arange(15), len(years))
+        events = np.tile(years, 15)
+        frame = pd.DataFrame({
+            "pidp": ids, "year": 2016 + events, "year_treated": 2016, "year_treat_reindex": 3,
+            "ever_treated": ids < 3, "aidhrs_recoded_4": "20-49",
+            "treated": (events >= 0) & ((ids < 2) | ((ids == 2) & (events < 3))),
+            "weight_yearx": np.where((events == -7) & (ids < 2), 0., 1.),
+            INDIVIDUAL: 100. + ids, **{key: 0. for key in fit_effects.PREDICTORS},
+        })
+        with TemporaryDirectory() as tmp:
+            fit_effects.fit_model(frame, Model("baseline", INDIVIDUAL, ""), Path(tmp), 2021, 0)
+
+            def read(key, reports):
+                path = Path(tmp) / "primary" / f"{key}_{INDIVIDUAL}_mhi{reports}pt.csv"
+                return pd.read_csv(path, index_col=0)
+
+            self.assertEqual(read("treats", 5).loc[-7].count(), 2)
+            for key in ("w_treats", "w_synths", "w_diffs"):
+                self.assertEqual(read(key, 3).loc[-7].count(), 3)
+                five = read(key, 5)
+                self.assertTrue(five.loc[-7].isna().all())
+                self.assertEqual(five.loc[-6].count(), 2)
+
     def test_five_pre_care_points_allow_gaps_and_no_followup(self):
         self.assertEqual(self.samples([-8, -7, -5, -4, -2, 0], [0, 0, 0, 0, 0, 1]), {"_pre3", "_pre5"})
 

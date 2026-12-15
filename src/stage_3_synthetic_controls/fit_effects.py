@@ -278,7 +278,14 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
     records = {}
-    age_weights = {}
+    weight_totals = {}
+
+    def add_case(group, pid, events, series, survey_weights=None):
+        records.setdefault(group, []).append((pid, events, series))
+        if survey_weights is not None:
+            totals = weight_totals.setdefault(group, Counter())
+            totals.update({t: w for t, w in zip(events, survey_weights, strict=True) if np.isfinite(w)})
+
     by_employment_band = ("high", "low") if model.family == "employment" else (None,)
     for employment_band in by_employment_band:
         cases, donor_rows = treated, controls
@@ -301,13 +308,11 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                            draws if baseline or model.labour_employment else 0,
                            np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
-            records.setdefault(suffix, []).append((pid, events, out))
-            if model.family == "age":
-                totals = age_weights.setdefault(suffix, Counter())
-                totals.update({t: w for t, w in zip(events, weight, strict=True) if np.isfinite(w)})
+            add_case(suffix, pid, events, out, weight if model.family == "age" else None)
             if baseline and model.outcome != SHARE:
                 for restriction, keys in robustness_samples(case, onset, events):
-                    records.setdefault(suffix + restriction, []).append((pid, events, {k: out[k] for k in keys}))
+                    # Duration groups can lose all positive weight at an early event year (S22b).
+                    add_case(suffix + restriction, pid, events, {k: out[k] for k in keys}, weight)
         pool.available.cache_clear()
         pool.predictors.cache_clear()
     if not records:
@@ -315,7 +320,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                          " Check the source outcome and cohort coverage.")
     dest = output / ("primary" if model.primary else "additional")
     for suffix, cases in records.items():
-        write_fits(dest, model.outcome_label, suffix, cases, weight_totals=age_weights.get(suffix))
+        write_fits(dest, model.outcome_label, suffix, cases, weight_totals=weight_totals.get(suffix))
     return {key: len(v) for key,v in records.items()}
 
 

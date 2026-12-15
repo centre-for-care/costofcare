@@ -349,8 +349,10 @@ def baseline_weight_checks(panel, primary, rows):
 
 def robustness_checks(panel, primary, estimates, rows):
     """Reconstruct the two samples independently and compare their plotted gaps."""
-    dated = panel.dropna(subset=["year"]).sort_values(["pidp", "year"])
-    in_fit = (dated.year - dated.year_treated).between(-8, -1)
+    dated = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()].sort_values(["pidp", "year"])
+    event_years = dated.year - dated.year_treated
+    survey = dated.set_index(["pidp", event_years]).weight_yearx
+    in_fit = event_years.between(-8, -1)
     pre_counts = dated.loc[in_fit].groupby("pidp").year.nunique()
     post = dated.loc[dated.year.ge(dated.year_treated)]
     repeated = post.groupby("pidp").treated.cummin().groupby(post.pidp).sum()
@@ -367,6 +369,9 @@ def robustness_checks(panel, primary, estimates, rows):
                     ids = base[base.isin(eligible.index[eligible])]
                     actual = pd.read_csv(primary / f"treats_{name}{suffix}.csv", index_col=0, nrows=0).columns.astype(int)
                     subset = gaps[ids].dropna(how="all")
+                    # Reconstruct support from the restricted sample, independently of its fitted files.
+                    totals = survey.reindex(subset.T.stack().index).groupby(level=1).sum()
+                    subset = subset.loc[totals.reindex(subset.index).gt(0)]
                     summary = effects.loc[(fig, letter), :].sort_index()
                     valid = (actual.equals(ids) and summary.index.equals(subset.index)
                              and np.array_equal(summary.n, subset.count(axis=1))
