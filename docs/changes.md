@@ -1,5 +1,7 @@
 # Changes to estimates
 
+- **Age groups.** In Figures S13 and S14, panels a and g now end at year +5. For each outcome, the only high-intensity under-25 interview at +6 had zero survey weight. Tables S15 and S16 retain the reference incomes (£247 and £1,843) and omit the corresponding six-year losses and percentages. Age remains measured at each interview. Rerun the age fits before regenerating these figures and tables from an older build.
+
 - **Care setting.** Figures S5 and S6 now use gross labour income and gross unequivalised household income. Table S1 describes these measures. In Table S2, 59 of the 60 care-setting counts change from the previous net-income fits. The pooled counts are unchanged.
 
 - **Number of pre-treatment observations.** Figures S15 and S16 now require at least three and five usable observations, respectively, in event years −8 to −1. Allowing gaps increases the individual income samples from 5,795 to 6,678 for S15 and from 3,241 to 3,882 for S16. The household income samples increase from 5,805 to 6,678 and from 3,253 to 3,895. At 50+ hours per week, the estimated monthly labour income shortfall in year two changes from £193 to £170 in S15 and from £122 to £124 in S16. The corresponding household shortfalls change from £149 to £142 and from £58 to £65. The baseline fits and the care-duration analyses in S21 and S22 are unchanged.

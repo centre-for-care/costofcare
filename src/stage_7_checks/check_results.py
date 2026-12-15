@@ -143,7 +143,6 @@ def event_checks(tables, rows):
         ("3", "Medium-high individual intervals below zero throughout", "outcome == 'ind' and group == 'mhi' and event_year >= 0", "high_ci < 0", 7),
         ("4", "Highest group's year-six income share lower", "group == 'hi' and event_year == 6", "estimate < 0", 1),
         ("S11", "All four individual ethnicity groups lower in year three", "outcome == 'ind' and event_year == 3", "estimate < 0", 4),
-        ("S13", "High-intensity under-25 at year six has one carer per outcome", "group == 'high_25' and event_year == 6", "n == 1", 2),
         ("S15", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
         ("S16", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
         ("S16", "Year six has 17 observations in each 20+ hour panel", "panel in ['a','b','e','f'] and event_year == 6", "n == 17", 4),
@@ -220,13 +219,23 @@ def table_checks(tables, estimates, panel, rows):
         ("S13", "White", {"penalty_pct_high": 32, "penalty_pct_low": 5}),
         ("S13", "non-White", {"penalty_pct_high": 20, "penalty_pct_low": 4}),
         ("S14", "non-White", {"loss_low": -7}),
-        ("S15", "Below 25", {"baseline_income_high": 247, "loss_high": 447, "penalty_pct_high": 181}),
-        ("S15", "25--65", {"penalty_pct_high": 26}), ("S16", "Below 25", {"loss_low": -35}),
+        ("S15", "Below 25", {"baseline_income_high": 247, "loss_low": 40, "penalty_pct_low": 13}),
+        ("S15", "25--65", {"penalty_pct_high": 26}), ("S16", "Below 25", {"baseline_income_high": 1843, "loss_low": -35, "penalty_pct_low": -1}),
     ]:
         index = ["intensity","outcome"] if k == "S5" else "group"
         result = load(k).set_index(index).loc[group]
         actual = {col: round(result[col]) for col in values}
         record(rows, f"Table {k}", f"{group}, {values}", actual, actual == values)
+
+    for number in ("S15", "S16"):
+        age = load(number).set_index("group")
+        missing = set(age.isna().stack().loc[lambda x: x].index)
+        line = next(line for line in (tables / f"{table_stem(number)}.tex").read_text().splitlines()
+                    if line.startswith("Under 25 &"))
+        dashes = [i for i, cell in enumerate(line.split("&")) if cell.strip() == "---"]
+        record(rows, f"Table {number}", "Only the high-intensity under-25 six-year loss and ratio are withheld",
+               dashes, missing == {("Below 25", "loss_high"), ("Below 25", "penalty_pct_high")}
+               and dashes == [3, 5])
 
     # The event tables report observed minus synthetic income; the penalty uses the reverse sign.
     losses = load("S5").set_index(["outcome", "intensity"]).loss
@@ -395,8 +404,32 @@ def care_setting_checks(panel, additional, estimates, rows):
                    f"{len(values)} interview values", valid)
 
 
+def age_support_checks(panel, primary, estimates, rows):
+    """Reconstruct support from the fitted interviews and the original survey weights."""
+    carers = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()]
+    weights = carers.set_index(["pidp", carers.year - carers.year_treated]).weight_yearx
+    effects = pd.read_csv(estimates / "effect_estimates.csv").query("figure == 'S13'")
+    for outcome, letter in (("ind", "a"), ("hh", "g")):
+        suffix = f"{outcome}_inc_deflated_high_25.csv"
+        raw = pd.read_csv(primary / f"treats_{suffix}", index_col=0).loc[-8:6].T.rename(index=int)
+        survey = weights.reindex(raw.stack().index)
+        totals = survey.groupby(level=1).sum()
+        years = totals.index[totals.gt(0)].tolist()
+        gaps = effects.loc[effects.panel.eq(letter)].sort_values("event_year")
+        points = pd.read_parquet(estimates / f"si_figure_13/panel_{letter}.parquet")
+        draws = pd.read_parquet(estimates / f"si_figure_13/panel_{letter}_bootstrap.parquet")
+        paths = pd.read_parquet(estimates / f"si_figure_14/panel_{letter}.parquet")
+        valid = (raw[6].count() == 1 and totals.loc[6] == 0 and years == list(range(-8, 6))
+                 and all(x.event_year.tolist() == years for x in (gaps, points, paths))
+                 and draws.groupby("event_year").size().to_dict() == dict.fromkeys(years, 1000)
+                 and np.allclose(gaps.estimate, paths.observed_minus_synthetic, rtol=0, atol=1e-10)
+                 and np.allclose(gaps[["estimate", "low_ci", "high_ci"]], points[["estimate", "low_ci", "high_ci"]]))
+        record(rows, f"Figures S13{letter} and S14{letter}", "Estimates, draws and paths end at the last supported year",
+               f"{len(years)} supported years, year-six total weight {totals.loc[6]}", valid)
+
+
 def cohort_checks(data, tables, rows):
-    columns = ["pidp", "date", "year", "wave", "year_treated", "year_treat_reindex", "ever_treated",
+    columns = ["pidp", "date", "year", "wave", "weight_yearx", "year_treated", "year_treat_reindex", "ever_treated",
                INDIVIDUAL, HOUSEHOLD, "aidhrs_recoded_4", "ethn_5", "treated", "reindex", "employed_3", *PREDICTORS]
     panel = pd.read_parquet(data / "prepared/interviews.parquet", columns=columns)
     panel["pidp"] = pd.to_numeric(panel.pidp, errors="raise")
@@ -410,6 +443,7 @@ def cohort_checks(data, tables, rows):
     baseline_weight_checks(panel, primary, rows)
     robustness_checks(panel, primary, tables, rows)
     care_setting_checks(panel, additional, tables, rows)
+    age_support_checks(panel, primary, tables, rows)
 
     def respondents(path):
         return pd.read_csv(path, nrows=0, index_col=0).columns.astype(int)

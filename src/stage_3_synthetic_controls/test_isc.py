@@ -1,6 +1,7 @@
 """Regression cases from Daniel Valdenegro's sc at project commit 396536b."""
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
@@ -21,6 +22,28 @@ class CareSettingModelTest(unittest.TestCase):
                     model = Model("setting", outcome, group)
                     self.assertEqual(model.source_outcome, outcome)
                     self.assertEqual(model.household_eligibility_field, eligibility)
+
+
+class AgeSupportTest(unittest.TestCase):
+    def test_zero_gap_is_retained_only_when_the_group_year_has_weight(self):
+        from src.shared.income_estimates import event_year_estimates
+
+        # The same zero gap is genuine in year 5 and unsupported in year 6.
+        values = {"treats": [10., 11.], "w_treats": [10., 0.], "w_synths": [10., 0.], "w_diffs": [0., 0.]}
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            fit_effects.write_fits(directory, "income", "age", [(1, [5, 6], values)],
+                                   weight_totals={5: 1., 6: 0.})
+            for key in ("w_treats", "w_synths", "w_diffs"):
+                data = pd.read_csv(directory / f"{key}_income_age.csv", index_col=0)
+                self.assertTrue(data.loc[6].isna().all())
+            raw = pd.read_csv(directory / "treats_income_age.csv", index_col=0)
+            self.assertEqual(raw.loc[6].iloc[0], 11.)
+            draws = {}
+            estimates = event_year_estimates(directory / "w_diffs_income_age.csv", draw_means=draws)
+            self.assertEqual(estimates.index.tolist(), [5])
+            self.assertEqual(set(draws), {5})
+            self.assertEqual(estimates.loc[5, "estimate"], 0.)
 
 
 class EmploymentModelTest(unittest.TestCase):

@@ -42,7 +42,8 @@ def bootstrap_intervals(differences, iterations=1000, *, seed=2021, draw_means=N
 
 def event_year_estimates(path, *, seed=2021, iterations=1000, start=-8, end=6, draw_means=None):
     """Estimate each year's mean and pointwise CI from the observed carer gaps."""
-    differences = pd.read_csv(path, index_col=0).sort_index().loc[start:end]
+    # An unsupported group-year has no weighted observations. Do not bootstrap a zero gap.
+    differences = pd.read_csv(path, index_col=0).sort_index().loc[start:end].dropna(how="all")
     if differences.empty or not differences.index.is_unique:
         raise ValueError(f"Expected distinct event years in {path} between {start} and {end}")
     years = differences.index.astype(int)

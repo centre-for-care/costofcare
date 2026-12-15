@@ -11,6 +11,7 @@ unequivalised household income and includes health. Both use baseline penalised 
 up to nine donors and the observed pre-care years from -8 to -1.
 """
 import argparse
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -225,13 +226,18 @@ class DonorPanel:
         return values[:, :, eligible_years], years[eligible_years] - onset
 
 
-def write_fits(destination, outcome, suffix, records):
+def write_fits(destination, outcome, suffix, records, *, weight_totals=None):
     if not records:
         raise ValueError(f"No estimable cases for {outcome} {suffix}")
     destination.mkdir(parents=True, exist_ok=True)
     for key in records[0][2]:
         items = {pid: pd.Series(values[key], index=event) for pid, event, values in records}
         frame = pd.DataFrame(items).sort_index().rename_axis("year")
+        # Keep the raw case histories, including zero-weight interviews. A weighted
+        # group-year is unavailable only when its total survey weight is not positive.
+        if weight_totals is not None and key in ("w_treats", "w_synths", "w_diffs"):
+            supported = pd.Series(weight_totals).reindex(frame.index).gt(0)
+            frame.loc[~supported] = np.nan
         if key not in ("treats", "w_treats"):
             frame.columns = range(frame.shape[1])
         if key == "boots_vars":
@@ -272,6 +278,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
     records = {}
+    age_weights = {}
     by_employment_band = ("high", "low") if model.family == "employment" else (None,)
     for employment_band in by_employment_band:
         cases, donor_rows = treated, controls
@@ -295,6 +302,9 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                            np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
             suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
             records.setdefault(suffix, []).append((pid, events, out))
+            if model.family == "age":
+                totals = age_weights.setdefault(suffix, Counter())
+                totals.update({t: w for t, w in zip(events, weight, strict=True) if np.isfinite(w)})
             if baseline and model.outcome != SHARE:
                 for restriction, keys in robustness_samples(case, onset, events):
                     records.setdefault(suffix + restriction, []).append((pid, events, {k: out[k] for k in keys}))
@@ -305,7 +315,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                          " Check the source outcome and cohort coverage.")
     dest = output / ("primary" if model.primary else "additional")
     for suffix, cases in records.items():
-        write_fits(dest, model.outcome_label, suffix, cases)
+        write_fits(dest, model.outcome_label, suffix, cases, weight_totals=age_weights.get(suffix))
     return {key: len(v) for key,v in records.items()}
 
 
