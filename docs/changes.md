@@ -13,9 +13,27 @@
 
 ## Employment status in Figures S19 and S20
 
-The estimates use the November employment specifications. S19 classifies carers using their three latest pre-care interviews and fits gross labour income with up to 14 donors over the full available pre-care history. S20 classifies each interview separately and fits OECD-equivalised net household income with up to nine donors. Both models group observations by employment status and omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
+Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). S19 classifies carers using their three latest pre-care interviews and fits gross labour income over the full available pre-care history. S20 classifies each interview separately and fits OECD-equivalised net household income. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
 
-### Comparison with 20 November
+### Changing only the donor limit
+
+Reducing the S19 limit from 14 donors to nine preserves all 5,555 carers and all 60 event-year sample counts. The means change in 52 of 60 cases when rounded to pounds. The largest change is £162 for previously self-employed carers providing at least 20 hours per week in year +4. For previously employed carers in year +6, the monthly gap changes from −£243 to −£259 for 20+ hours and from −£507 to −£512 for under 20 hours. Both new intervals exclude zero.
+
+Five S19 pointwise 95% intervals change whether they include zero. The sample definitions, fitting windows, weight specifications and bootstrap seed remain fixed.
+
+| Panel and weekly hours at onset | Event year | 14 donors (£) | Nine donors (£) |
+| --- | ---: | ---: | ---: |
+| b. Not employed, under 20 | −3 | +0.65 to +13.79 | −0.39 to +12.60 |
+| c. Self-employed, 20+ | +3 | −929.46 to −89.87 | −689.58 to +25.55 |
+| d. Self-employed, under 20 | −2 | −13.41 to +178.68 | +15.86 to +185.80 |
+| d. Self-employed, under 20 | +6 | −401.63 to +3.91 | −427.82 to −19.05 |
+| e. Employed, 20+ | +6 | −527.59 to +26.79 | −534.07 to −3.98 |
+
+S20 already used nine donors. Re-estimating it gives identical fitted incomes, gaps, bootstrap intervals and PDF. No table uses the S19 employment estimates.
+
+### Earlier comparison with 20 November
+
+The following two comparisons refer to the [earlier fit with up to 14 donors in S19](https://github.com/centre-for-care/costofcare/tree/a5c5647a7987f5193b342341b023c3bd3cf78d5e).
 
 All 120 event-year sample sizes and all means rounded to the nearest pound match the November results. The largest absolute difference in a monthly mean is less than £0.007. Two means differ by a penny after rounding, S19e at year −3 and S19f at onset.
 
@@ -26,7 +44,7 @@ The original bootstrap draws are unavailable. Each panel now uses seed 2021 and 
 | S19d, previously self-employed | Under 20 | +6 | −£215.20 | −£401.63 to +£3.91 | No |
 | S20a, not employed at interview | 20+ | +1 | +£36.30 | +£0.15 to +£71.67 | Yes |
 
-### Comparison with the previous December build
+### Earlier comparison between the December builds
 
 The previous S19 fit used a ten-record search and limited the fitting window to eight years on each side of onset. The revised fit retains all 5,555 carers. Of the 60 monthly means, 51 change when rounded to the nearest pound. The largest change is £162 for previously self-employed carers providing at least 20 hours per week in year +4. Six pointwise intervals change whether they include zero.
 

@@ -6,7 +6,7 @@ random stream is determined by their survey identifier and --seed.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use net personal and net
 unequivalised household incomes. S19 fits gross labour income by pre-care
-employment status with unpenalised weights, a 15-record neighbour search and
+employment status with unpenalised weights, up to nine donors and
 the full interview history. S20 fits equivalised net household income by
 employment at interview, including health and using an eight-year window
 on each side of onset.
@@ -63,11 +63,6 @@ class Model:
     @property
     def labour_employment(self):
         return self.family == "employment" and self.outcome == INDIVIDUAL
-
-    @property
-    def neighbour_records(self):
-        # The November S19 fit includes the carer and up to fourteen donors.
-        return 15 if self.labour_employment else NEIGHBOUR_RECORDS
 
     @property
     def source_outcome(self):
@@ -293,7 +288,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             if len(case) < 5:
                 continue
             onset = int(case.year_treated.iloc[0])
-            selection = pool.nearest(case, onset, window, model.neighbour_records)
+            selection = pool.nearest(case, onset, window, NEIGHBOUR_RECORDS)
             if selection is None:
                 continue
             values, events = selection

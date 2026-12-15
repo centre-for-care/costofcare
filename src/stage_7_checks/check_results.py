@@ -59,10 +59,10 @@ def event_checks(tables, rows):
         ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
         ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
-        ("S19", "ind", "high_emp"): {6: (-243, -528, 27, 60)},
-        ("S19", "ind", "low_emp"): {6: (-507, -597, -425, 815)},
-        ("S19", "ind", "high_semp"): {0: (-257, -559, -45, 17), 3: (-494, -929, -90, 8)},
-        ("S19", "ind", "low_semp"): {-2: (78, -13, 179, 241), 6: (-215, -402, 4, 68)},
+        ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
+        ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
+        ("S19", "ind", "high_semp"): {0: (-231, -522, -3, 17), 3: (-336, -690, 26, 8)},
+        ("S19", "ind", "low_semp"): {-2: (97, 16, 186, 241), 6: (-239, -428, -19, 68)},
         ("S20", "hh_inc_net_oecd_deflated", "high_emp"): {6: (-16, -165, 128, 71)},
         ("S20", "hh_inc_net_oecd_deflated", "low_emp"): {6: (-36, -83, 15, 1060)},
     }
@@ -76,12 +76,12 @@ def event_checks(tables, rows):
     # Check selected seeded bounds to the penny. Whole-pound rounding would
     # conceal the positive lower limit for S20a in year one.
     for figure, outcome, group, year, expected in [
-        ("S19", "ind", "high_emp", 6, (-527.59, 26.79)),
-        ("S19", "ind", "high_semp", 3, (-929.46, -89.87)),
-        ("S19", "ind", "high_semp", 0, (-559.36, -44.82)),
-        ("S19", "ind", "low_semp", 6, (-401.63, 3.91)),
-        ("S19", "ind", "low_semp", -2, (-13.41, 178.68)),
-        ("S19", "ind", "low_unemp", -3, (0.65, 13.79)),
+        ("S19", "ind", "high_emp", 6, (-534.07, -3.98)),
+        ("S19", "ind", "high_semp", 3, (-689.58, 25.55)),
+        ("S19", "ind", "high_semp", 0, (-521.63, -3.22)),
+        ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
+        ("S19", "ind", "low_semp", -2, (15.86, 185.80)),
+        ("S19", "ind", "low_unemp", -3, (-0.39, 12.60)),
         ("S20", "hh_inc_net_oecd_deflated", "high_unemp", 1, (0.15, 71.67)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
@@ -89,10 +89,10 @@ def event_checks(tables, rows):
         record(rows, f"Figure {figure}", f"{group}, year {year}, seeded 95% interval",
                actual, actual == expected)
     not_employed = effects.query("figure == 'S19' and outcome == 'ind' and group == 'low_unemp'").set_index("event_year").sort_index()
-    record(rows, "Figure S19", "Previously non-employed carers providing 0–19 hours have positive gaps and intervals throughout",
-           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 6.46
+    record(rows, "Figure S19", "Previously non-employed carers providing 0–19 hours have positive gaps throughout. Only the year −3 interval includes zero.",
+           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.32
            and not_employed.index.tolist() == list(range(-3, 7)) and not_employed.estimate.gt(0).all()
-           and not_employed.low_ci.gt(0).all())
+           and not_employed.index[not_employed.low_ci.le(0)].tolist() == [-3])
 
     # Historical file names do not always identify the income measured. Check the
     # panel-level definitions that accompany the plotted estimates.

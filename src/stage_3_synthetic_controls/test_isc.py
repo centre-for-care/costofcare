@@ -4,9 +4,9 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from src.stage_3_synthetic_controls.isc_lib import isc, sc
+from src.stage_3_synthetic_controls.isc_lib import isc, nearest_controls, sc
 from src.stage_3_synthetic_controls.fit_effects import (
-    HOUSEHOLD, INDIVIDUAL, NET_EQUIVALISED, Model, employment_cohorts, robustness_samples,
+    HOUSEHOLD, INDIVIDUAL, NEIGHBOUR_RECORDS, NET_EQUIVALISED, Model, employment_cohorts, robustness_samples,
 )
 
 
@@ -14,14 +14,16 @@ class EmploymentModelTest(unittest.TestCase):
     def test_employment_settings_do_not_change_baseline(self):
         labour = Model("employment", INDIVIDUAL, "emp")
         household = Model("employment", HOUSEHOLD, "emp")
-        self.assertEqual((labour.source_outcome, labour.neighbour_records, labour.window),
-                         (INDIVIDUAL, 15, None))
-        self.assertEqual((household.source_outcome, household.neighbour_records, household.window),
-                         (NET_EQUIVALISED, 10, 8))
+        self.assertEqual((labour.source_outcome, labour.window), (INDIVIDUAL, None))
+        self.assertEqual((household.source_outcome, household.window), (NET_EQUIVALISED, 8))
         for outcome in (INDIVIDUAL, HOUSEHOLD):
             baseline = Model("baseline", outcome, "")
-            self.assertEqual((baseline.source_outcome, baseline.neighbour_records, baseline.window),
-                             (outcome, 10, 8))
+            self.assertEqual((baseline.source_outcome, baseline.window), (outcome, 8))
+
+    def test_shared_search_returns_nine_donors_after_excluding_carer(self):
+        donors = np.arange(1., 21.)[:, None]
+        selected = nearest_controls(donors, np.array([0.]), NEIGHBOUR_RECORDS)
+        np.testing.assert_array_equal(selected, np.arange(9))
 
     def test_three_latest_interviews_and_current_interview_select_different_rows(self):
         # The carer missed survey years and stopped paid work after onset.
