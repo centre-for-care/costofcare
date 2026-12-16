@@ -63,8 +63,8 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
         ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
         ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
-        ("S20", HOUSEHOLD, "high_emp"): {6: (-776, -1725, -185, 59)},
-        ("S20", HOUSEHOLD, "low_emp"): {6: (-646, -785, -497, 810)},
+        ("S20", HOUSEHOLD, "high_emp"): {6: (-779, -1668, -150, 59)},
+        ("S20", HOUSEHOLD, "low_emp"): {6: (-653, -801, -508, 812)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -81,7 +81,7 @@ def event_checks(tables, rows):
         ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
         ("S19", "ind", "low_semp", -2, (21.57, 193.34)),
         ("S19", "ind", "low_unemp", -3, (-0.41, 12.51)),
-        ("S20", HOUSEHOLD, "high_unemp", 1, (-40.04, 182.34)),
+        ("S20", HOUSEHOLD, "high_unemp", 1, (-40.46, 174.77)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
         actual = tuple(pd.to_numeric(bounds).round(2))
@@ -463,7 +463,7 @@ def cohort_checks(data, tables, rows):
     # S20 retains the historical matrix filenames. Verify the fitted values against gross income.
     carers = panel.loc[panel.ever_treated.eq(1) & panel.year.notna()]
     household_income = carers.set_index(["pidp", carers.year - carers.year_treated])[HOUSEHOLD]
-    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (5488, 0, 0))]:
+    for figure, outcome, expected in [("S19", "ind", (5555, 0, 0)), ("S20", "hh", (5538, 0, 0))]:
         classified = 0
         members = []
         early = 0

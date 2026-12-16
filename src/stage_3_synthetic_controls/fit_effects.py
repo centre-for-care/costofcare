@@ -7,8 +7,9 @@ For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use gross labour income and gross
 unequivalised household income. S19 and S20 group carers using their three
 latest pre-care interviews. S19 fits gross labour income. S20 fits gross
-unequivalised household income and includes health. Both use baseline penalised weights,
-up to nine donors and the observed pre-care years from -8 to -1.
+unequivalised household income. Both omit employment and long-term illness from
+matching and use baseline penalised weights, up to nine donors and the observed
+pre-care years from -8 to -1.
 """
 import argparse
 from collections import Counter
@@ -266,14 +267,13 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
     window = 8 if employment_by_interview else model.window
-    # S20 retains health in matching regardless of when employment is measured.
-    household_match = model.household_employment or employment_by_interview
     # Employment defines the strata. A redundant constant predictor would
     # force the solver to return uniform weights in otherwise variable groups.
-    if model.labour_employment or household_match:
+    if model.family == "employment":
         omit = {"employed_num"}
     predictors = [p for p in PREDICTORS if p not in omit]
-    if model.family == "health" or household_match:
+    # Only S8 and the historical interview-level diagnostic match on illness.
+    if model.family == "health" or employment_by_interview:
         predictors.append("health")
     features = sorted([model.source_outcome, *predictors])
     target_index = features.index(model.source_outcome)
@@ -373,8 +373,10 @@ def main():
     eligibility_fields = {m.household_eligibility_field for m in selected if m.household_eligibility_field}
     columns = {"pidp", "year", "year_treated", "year_treat_reindex", "ever_treated", "treated",
                "reindex", "weight_yearx", "aidhrs_recoded_4", "aidhrs_recoded_5", "ethn_5",
-               "aidhh_recoded", "aidxhh_recoded", "employed_3", "health", *PREDICTORS, *input_outcomes,
+               "aidhh_recoded", "aidxhh_recoded", "employed_3", *PREDICTORS, *input_outcomes,
                *eligibility_fields}
+    if args.employment_by_interview or any(m.family == "health" for m in selected):
+        columns.add("health")
     data = pd.read_parquet(panel, columns=sorted(columns)).rename(columns={"reindex": "reindex_year"})
     if transformed_outcome:
         nominal_field = "fihhmnnet1_dv" if base_outcome == NET_HOUSEHOLD else "fihhmngrs_dv"

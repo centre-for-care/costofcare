@@ -17,9 +17,11 @@
 
 ## Employment status in Figures S19 and S20
 
-Both figures use nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits gross unequivalised household income and includes health. Both omit the binary employment indicator from the matching predictors. [Model details](../src/stage_3_synthetic_controls/)
+Both figures use up to nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits gross unequivalised household income. Both omit the binary employment indicator and long-term illness from matching. [Model details](../src/stage_3_synthetic_controls/)
 
-Switching S20 from OECD-equivalised net household income to gross household income increases the sample from 5,384 to 5,488 carers. Each carer belongs to one employment group. Nine of the 60 pointwise intervals change whether they include zero. Table S1 now lists S20 under gross household income.
+Removing long-term illness from S20 increased the sample from 5,488 to 5,538 carers. Of the 60 monthly gap estimates, 50 changed and 45 changed when rounded to the nearest pound. The largest change was £19.38 in panel d at year +6. All 60 pointwise 95% intervals retained their previous inclusion or exclusion of zero. S19 and the tables were unchanged.
+
+The earlier switch from OECD-equivalised net household income to gross household income increased the S20 sample from 5,384 to 5,488 carers. Nine of the 60 pointwise intervals changed whether they included zero. Table S1 lists S20 under gross household income.
 
 An earlier version classified each interview separately, so 208 of 7,599 carers contributed to two groups. The comparisons below describe that earlier version of S20.
 

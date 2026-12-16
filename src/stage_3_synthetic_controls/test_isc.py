@@ -75,7 +75,7 @@ class EmploymentModelTest(unittest.TestCase):
             "pidp": ids, "year": 2018 + events, "reindex_year": events,
             "year_treated": 2018, "year_treat_reindex": 5, "ever_treated": ids < 2,
             "aidhrs_recoded_4": np.where(ids == 0, "50+", "0-4"),
-            "employed_3": "employed", "health": 0, "weight_yearx": 1.,
+            "employed_3": "employed", "weight_yearx": 1.,
             INDIVIDUAL: ids + 100., HOUSEHOLD: ids + 200.,
             **{key: 0. for key in fit_effects.PREDICTORS},
         })
@@ -90,9 +90,10 @@ class EmploymentModelTest(unittest.TestCase):
             ):
                 fit_effects.fit_model(frame, Model("employment", outcome, "emp"), Path(), 2021, 0)
                 self.assertEqual(fit.call_count, 2)
-                features = pool.call_args.args[1]
-                self.assertNotIn("employed_num", features)
-                self.assertEqual("health" in features, outcome == HOUSEHOLD)
+                expected = (set(fit_effects.PREDICTORS) - {"employed_num"}) | {outcome}
+                for call in pool.call_args_list:
+                    self.assertEqual(set(call.args[1]), expected)
+                    self.assertNotIn("health", call.args[1])
                 for call in fit.call_args_list:
                     self.assertEqual(call.args[0].shape[0], 10)
                     np.testing.assert_array_equal(call.args[1], [-8, -4, -1, 0, 1])
