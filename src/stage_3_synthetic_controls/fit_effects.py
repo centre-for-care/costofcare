@@ -3,13 +3,13 @@
 Run all tasks with --family all, or select one family at a time. The reference
 build uses 50 within-carer donor draws for the baseline variances. Each carer's
 random stream is determined by their survey identifier and --seed.
+Every model ranks donors and fits weights using observed event years -8 to -1.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use gross labour income and gross
 unequivalised household income. S19 and S20 group carers using their three
 latest pre-care interviews. S19 fits gross labour income. S20 fits gross
 unequivalised household income. Both omit employment and long-term illness from
-matching and use baseline penalised weights, up to nine donors and the observed
-pre-care years from -8 to -1.
+matching and use baseline penalised weights with up to nine donors.
 """
 import argparse
 from collections import Counter
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 import sys
+from typing import ClassVar
 
 import numpy as np
 import pandas as pd
@@ -52,6 +53,7 @@ class Model:
     family: str
     outcome: str
     subgroup: str
+    window: ClassVar[int] = 8
 
     @property
     def primary(self):
@@ -84,12 +86,6 @@ class Model:
         if self.outcome == HOUSEHOLD and (self.primary or self.household_employment):
             return EQUIVALISED
         return self.outcome
-
-    @property
-    def window(self):
-        if self.primary or self.labour_employment or self.household_employment:
-            return 8
-        return 8 if self.family in ("health", "equivalised") else None
 
 
 def models():
@@ -209,7 +205,8 @@ class DonorPanel:
         ids = self.available(tuple(years))
         if len(ids) < 2:
             return None
-        eligible_years = np.ones(len(years), dtype=bool) if window is None else abs(years - onset) <= window
+        # Check donor coverage over the full history, then restrict matching and fitting.
+        eligible_years = abs(years - onset) <= window
         pre = eligible_years & (years < onset)
         if not pre.any():
             return None
@@ -266,7 +263,6 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
         raise ValueError(f"No eligible carer/donor cohort for {model.family}, {model.source_outcome}."
                          " Check complete outcome histories and care-onset and donor eligibility.")
     omit = {"sex": {"sex_recoded"}, "ethnicity": {"asian", "black", "mixed", "other"}}.get(model.family, set())
-    window = 8 if employment_by_interview else model.window
     # Employment defines the strata. A redundant constant predictor would
     # force the solver to return uniform weights in otherwise variable groups.
     if model.family == "employment":
@@ -298,7 +294,7 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             if len(case) < 5:
                 continue
             onset = int(case.year_treated.iloc[0])
-            selection = pool.nearest(case, onset, window, NEIGHBOUR_RECORDS)
+            selection = pool.nearest(case, onset, model.window, NEIGHBOUR_RECORDS)
             if selection is None:
                 continue
             values, events = selection

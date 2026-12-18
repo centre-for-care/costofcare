@@ -76,14 +76,16 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables 2 S11
 ```
 
-If your existing fits use net income for S5, S6 or S20, or include long-term illness in S20, refit the affected models before redrawing the figures. The intermediate filenames are unchanged. A full `./run.sh` run refits them automatically. To update just these outputs from an existing prepared panel and pooled fits, run
+Refit S3–S6 if your existing estimates use interviews before year −8. Also refit any earlier models that used net income for S5, S6 or S20, or included long-term illness in S20. The intermediate filenames are unchanged. A full `./run.sh` run refits them automatically. To update these outputs from an existing prepared panel, run
 
 ```bash
-.venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family setting \
-    --root outputs/refit --output-dir outputs/refit/data/estimates
+for family in pooled upper_hours setting; do
+    .venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family "$family" \
+        --root outputs/refit --output-dir outputs/refit/data/estimates
+done
 .venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family employment --outcome hh_inc_deflated_raw \
     --root outputs/refit --output-dir outputs/refit/data/estimates
-.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S5 S6 S20
+.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S3 S4 S5 S6 S20
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables S1 S2
 ```
 

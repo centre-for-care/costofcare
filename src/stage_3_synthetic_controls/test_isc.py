@@ -14,7 +14,37 @@ from src.stage_3_synthetic_controls.fit_effects import (
 )
 
 
-class CareSettingModelTest(unittest.TestCase):
+class IntensityAndSettingTest(unittest.TestCase):
+    def test_s3_to_s6_rank_and_fit_on_observed_years_minus_eight_to_minus_one(self):
+        # With ten donors competing for nine places, including year -9 would
+        # exclude donor 1. Years -8 and -1 alone should select donors 1 to 9.
+        years = np.array([-9, -8, -1, 0, 1])
+        ids = np.repeat(np.arange(11), len(years))
+        events = np.tile(years, 11)
+        income = np.where((ids == 1) & (events == -9), 1000., ids)
+        data = pd.DataFrame({
+            "pidp": ids, "year": 2018 + events, "year_treated": 2018,
+            "year_treat_reindex": 4, "ever_treated": ids == 0, "weight_yearx": 1.,
+            "aidhrs_recoded_4": "50+", "aidhrs_recoded_5": "50-99",
+            INDIVIDUAL: income, HOUSEHOLD: income, fit_effects.EQUIVALISED: income,
+            "ieqmoecd_dv": 1., **{key: 0. for key in fit_effects.PREDICTORS},
+        })
+        for model in fit_effects.models():
+            if model.family not in ("pooled", "upper_hours", "setting"):
+                continue
+            frame = data.assign(aidhh_recoded="yes" if model.subgroup == "hhc" else "no",
+                                aidxhh_recoded="yes" if model.subgroup == "xhhc" else "no")
+            with (
+                self.subTest(model=model),
+                patch.object(fit_effects, "fit_case", wraps=fit_effects.fit_case) as fit,
+                patch.object(fit_effects, "write_fits"),
+            ):
+                fit_effects.fit_model(frame, model, Path(), 2021, 0)
+                fit.assert_called_once()
+                values, times, _, target = fit.call_args.args[:4]
+                np.testing.assert_array_equal(times, [-8, -1, 0, 1])
+                np.testing.assert_array_equal(values[1:, target, 0], np.arange(1, 10))
+
     def test_both_settings_use_gross_income_and_retain_household_eligibility(self):
         for group in ("hhc", "xhhc"):
             for outcome, eligibility in ((INDIVIDUAL, None), (HOUSEHOLD, "ieqmoecd_dv")):

@@ -1,5 +1,7 @@
 # Changes to estimates
 
+- **Pre-care window in Figures S3–S6.** These models now use the baseline window of observed years −8 to −1 for both donor selection and weight estimation. Earlier fits included observations as far back as −11. The same carers contribute in every plotted year, and Table S2 is unchanged. Of 240 estimates, 150 changed when rounded to the nearest pound. Nine pointwise 95% intervals changed whether they include zero, all before care onset. From onset through year six the largest change in a monthly gap was £16.35.
+
 - **Age groups.** In Figures S13 and S14, panels a and g now end at year +5. For each outcome, the only high-intensity under-25 interview at +6 had zero survey weight. Tables S15 and S16 retain the reference incomes (£247 and £1,843) and omit the corresponding six-year losses and percentages. Age remains measured at each interview. Rerun the age fits before regenerating these figures and tables from an older build.
 
 - **Care setting.** Figures S5 and S6 now use gross labour income and gross unequivalised household income. Table S1 describes these measures. In Table S2, 59 of the 60 care-setting counts change from the previous net-income fits. The pooled counts are unchanged.
