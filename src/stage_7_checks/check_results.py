@@ -238,22 +238,30 @@ def table_checks(tables, estimates, panel, rows):
         ("S13", "non-White", {"penalty_pct_high": 20, "penalty_pct_low": 4}),
         ("S14", "non-White", {"loss_low": -7}),
         ("S15", "Below 25", {"baseline_income_high": 247, "loss_low": 40, "penalty_pct_low": 13}),
-        ("S15", "25--65", {"penalty_pct_high": 26}), ("S16", "Below 25", {"baseline_income_high": 1843, "loss_low": -35, "penalty_pct_low": -1}),
+        ("S15", "25--65", {"penalty_pct_high": 26}),
+        ("S16", "Below 25", {"baseline_income_high": 1843, "loss_low": -35, "penalty_pct_low": -1}),
     ]:
         index = ["intensity","outcome"] if k == "S5" else "group"
         result = load(k).set_index(index).loc[group]
         actual = {col: round(result[col]) for col in values}
         record(rows, f"Table {k}", f"{group}, {values}", actual, actual == values)
 
-    for number in ("S15", "S16"):
+    for number, panel_letter, amount, percent in [("S15", "a", 537, 218), ("S16", "g", 421, 23)]:
         age = load(number).set_index("group")
-        missing = set(age.isna().stack().loc[lambda x: x].index)
-        line = next(line for line in (tables / f"{table_stem(number)}.tex").read_text().splitlines()
-                    if line.startswith("Under 25 &"))
-        dashes = [i for i, cell in enumerate(line.split("&")) if cell.strip() == "---"]
-        record(rows, f"Table {number}", "Only the high-intensity under-25 six-year loss and ratio are withheld",
-               dashes, missing == {("Below 25", "loss_high"), ("Below 25", "penalty_pct_high")}
-               and dashes == [3, 5])
+        paths = pd.read_parquet(estimates / f"si_figure_14/panel_{panel_letter}.parquet").set_index("event_year")
+        reference = paths.loc[-8:0, "observed_income"].mean()
+        loss = -paths.loc[1:5, "observed_minus_synthetic"].mean(skipna=False)
+        actual = age.loc["Below 25", ["loss_high", "penalty_pct_high"]]
+        record(rows, f"Table {number}", "Under-25 high-intensity loss and penalty use years +1 through +5",
+               actual.to_dict(), age.notna().all().all() and 6 not in paths.index
+               and np.allclose(actual, [loss, 100 * loss / reference], rtol=0, atol=1e-9))
+        tex = (tables / f"{table_stem(number)}.tex").read_text()
+        line = next(line for line in tex.splitlines() if line.startswith("Under 25 &"))
+        marker = r"$^{\dagger}$"
+        cells = [cell.strip() for cell in line.split("&")]
+        record(rows, f"Table {number}", "Flag only the two five-year estimates and explain the exception",
+               line, cells[3] == f"£{amount}{marker}" and cells[5] == rf"{percent}\%{marker}"
+               and tex.count(marker) == 3 and "years 1 to 5" in tex)
 
     # The event tables report observed minus synthetic income; the penalty uses the reverse sign.
     losses = load("S5").set_index(["outcome", "intensity"]).loss

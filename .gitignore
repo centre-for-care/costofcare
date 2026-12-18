@@ -141,6 +141,7 @@ dmypy.json
 /data/
 /ukhls/
 /local/
+/tmp/
 /new/
 /results/
 /paper-inputs/
