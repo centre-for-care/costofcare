@@ -145,6 +145,13 @@ def event_checks(tables, rows):
         overlap = baseline.low_ci.le(baseline.vb_high_ci) & baseline.high_ci.ge(baseline.vb_low_ci)
         record(rows, f"Figure {figure}", "Across-carer intervals overlap the Vagni–Breen bands at each event year",
                f"{int(overlap.sum())}/{len(baseline)}", len(baseline) == expected_count and overlap.all())
+        primary_zero = baseline.low_ci.le(0) & baseline.high_ci.ge(0)
+        grey_zero = baseline.vb_low_ci.le(0) & baseline.vb_high_ci.ge(0)
+        different = baseline.loc[primary_zero != grey_zero, ["panel", "event_year"]]
+        observed = sorted(different.itertuples(index=False, name=None))
+        expected = [("b", -3), ("b", 6)] if figure == "3" else [("b", 4), ("c", 1), ("d", -4)]
+        record(rows, f"Figure {figure}", "Panel-years where only the grey interval includes zero",
+               observed, observed == expected and not (primary_zero & ~grey_zero).any())
     for fig, label, query, direction, n in [
         ("3", "Onset gaps for 5+ hours are below zero", "outcome == 'ind' and group != 'li' and event_year == 0", "high_ci < 0", 3),
         ("3", "High-intensity individual gap below zero throughout", "outcome == 'ind' and group == 'hi' and event_year >= 0", "estimate < 0", 7),

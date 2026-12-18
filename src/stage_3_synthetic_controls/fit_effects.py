@@ -316,6 +316,10 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
         out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
                        draws if baseline or model.labour_employment else 0,
                        np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
+        if baseline and draws:
+            # Figures 3–4 use w_diffs for both components. The interview weight
+            # is fixed across donor draws, so Var(w * gap) = w² * Var(gap).
+            out["boots_vars"] = np.square(weight) * out["boots_vars"]
         suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
         add_case(suffix, pid, events, out, weight if model.family == "age" else None)
         if baseline and model.outcome != SHARE:

@@ -54,6 +54,34 @@ class IntensityAndSettingTest(unittest.TestCase):
                     self.assertEqual(model.household_eligibility_field, eligibility)
 
 
+class VarianceBandTest(unittest.TestCase):
+    def test_baseline_averages_variances_of_interview_weighted_donor_draws(self):
+        years = np.arange(-2, 3)
+        ids = np.repeat(np.arange(5), len(years))
+        events = np.tile(years, 5)
+        weights = np.array([[0., .5, 1., 2., np.nan], [1., 2., .5, 0., 1.]])
+        data = pd.DataFrame({
+            "pidp": ids, "year": 2018 + events, "year_treated": 2018,
+            "year_treat_reindex": 3, "ever_treated": ids < 2, "aidhrs_recoded_4": "20-49",
+            "weight_yearx": 1., fit_effects.SHARE: ids.astype(float),
+            **{key: 0. for key in fit_effects.PREDICTORS},
+        })
+        data.loc[ids < 2, "weight_yearx"] = weights.ravel()
+        # The two nearest donors have outcomes 2 and 3 and receive equal weights.
+        variances = []
+        for pid, weight in enumerate(weights):
+            rng = np.random.default_rng([2021, pid])
+            synthetic = rng.choice([2., 3.], size=(50, 2)).mean(axis=1)
+            gaps = (pid - synthetic[:, None]) * weight
+            variances.append(gaps.var(axis=0, ddof=1))
+        with TemporaryDirectory() as tmp:
+            model = Model("baseline", fit_effects.SHARE, "")
+            fit_effects.fit_model(data, model, Path(tmp), 2021, 50)
+            path = Path(tmp) / "primary/boots_vars_inc_share_mhi.csv"
+            actual = pd.read_csv(path, index_col=0).iloc[:, 0]
+            np.testing.assert_allclose(actual.loc[years], np.nanmean(variances, axis=0))
+
+
 class AgeSupportTest(unittest.TestCase):
     def test_zero_gap_is_retained_only_when_the_group_year_has_weight(self):
         from src.shared.income_estimates import event_year_estimates
