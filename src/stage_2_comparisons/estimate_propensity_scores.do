@@ -18,8 +18,8 @@ gen index_new3=year-first_treat
 forvalues x = 0/8 {
 
 gen treat`x'=.
-replace treat`x'=1 if index_new3==`x'
-replace treat`x'=0 if control==1
+replace treat`x'=1 if treated_ok==1 & index_new3==`x'
+replace treat`x'=0 if control==1 & treated_ok==0
 
 }
 
@@ -29,8 +29,8 @@ gen index_new_low=year-first_low_intensity_ok
 forvalues x = 0/6 {
 
 gen treat`x'_low=.
-replace treat`x'_low=1 if index_new_low==`x'
-replace treat`x'_low=0 if control==1
+replace treat`x'_low=1 if treated_ok==1 & index_new_low==`x'
+replace treat`x'_low=0 if control==1 & treated_ok==0
 
 }
 
@@ -41,8 +41,8 @@ gen index_new_low_med=year-first_medium_low_intensity_ok
 forvalues x = 0/6 {
 
 gen treat`x'_low_med=.
-replace treat`x'_low_med=1 if index_new_low_med==`x'
-replace treat`x'_low_med=0 if control==1
+replace treat`x'_low_med=1 if treated_ok==1 & index_new_low_med==`x'
+replace treat`x'_low_med=0 if control==1 & treated_ok==0
 
 }
 
@@ -52,8 +52,8 @@ gen index_new_med_high=year-first_medium_high_intensity_ok
 forvalues x = 0/6 {
 
 gen treat`x'_med_high=.
-replace treat`x'_med_high=1 if index_new_med_high==`x'
-replace treat`x'_med_high=0 if control==1
+replace treat`x'_med_high=1 if treated_ok==1 & index_new_med_high==`x'
+replace treat`x'_med_high=0 if control==1 & treated_ok==0
 
 }
 
@@ -63,8 +63,8 @@ gen index_new_high=year-first_high_intensity_ok
 forvalues x = 0/6 {
 
 gen treat`x'_high=.
-replace treat`x'_high=1 if index_new_high==`x'
-replace treat`x'_high=0 if control==1
+replace treat`x'_high=1 if treated_ok==1 & index_new_high==`x'
+replace treat`x'_high=0 if control==1 & treated_ok==0
 
 }
 

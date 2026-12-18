@@ -13,7 +13,7 @@ adopath ++ "`ado_dir'"
 foreach command in psmatch2 pstest rbounds {
     which `command'
 }
-use pidp year control first_treat first_*_intensity_ok ind_inc_deflated hh_inc_deflated male dvage married asian black mixed white edu_6 employed_d hhsize using "`root'/data/cleaned/generated_new.dta", clear
+use pidp year control treated_ok first_treat first_*_intensity_ok ind_inc_deflated hh_inc_deflated male dvage married asian black mixed white edu_6 employed_d hhsize using "`root'/data/cleaned/generated_new.dta", clear
 include "`classifier'"
 * Match the ordering of the primary PSM fits when eligible controls share a score.
 sort pidp year
@@ -28,8 +28,9 @@ foreach outcome in ind hh {
         local index = `g'+1
         local cohort : word `index' of `cohorts'
         forvalues t=0/6 {
-            gen byte status = 1 if year - `cohort' == `t'
-            replace status = 0 if control == 1
+            gen byte status = 1 if treated_ok == 1 & year - `cohort' == `t'
+            replace status = 0 if control == 1 & treated_ok == 0
+            assert status == treated_ok if !missing(status)
             quietly psmatch2 status `covariates' i.year, outcome(`income') common neighbor(1) ate caliper(.01)
             local estimate = r(att)
             local se = r(seatt)

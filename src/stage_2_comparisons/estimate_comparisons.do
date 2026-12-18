@@ -30,7 +30,7 @@ if "`method'" == "did" & "`income'" == "ind" & "`group_only'" == "4" {
     file close `versions'
 }
 local yvar "`income'_inc_deflated"
-use pidp year control first_*_intensity_ok `yvar' male dvage married asian black mixed white edu_6 employed_d hhsize weight_yearx using "`project_root'/data/cleaned/generated_new.dta", clear
+use pidp year control treated_ok first_*_intensity_ok `yvar' male dvage married asian black mixed white edu_6 employed_d hhsize weight_yearx using "`project_root'/data/cleaned/generated_new.dta", clear
 * Use low and intermediate qualifications, with advanced qualifications as the reference.
 include "`classifier'"
 local covars male dvage married asian black mixed white lower_education intermediate_education employed_d hhsize
@@ -66,8 +66,9 @@ forvalues g=`first'/`last' {
     local cohort : word `g' of `cohorts'
     if "`method'" == "psm" {
         forvalues t=0/6 {
-            generate byte status = 1 if year - `cohort' == `t'
-            replace status = 0 if control == 1
+            generate byte status = 1 if treated_ok == 1 & year - `cohort' == `t'
+            replace status = 0 if control == 1 & treated_ok == 0
+            assert status == treated_ok if !missing(status)
             quietly psmatch2 status `covars' i.year, outcome(`yvar') common neighbor(1) ate caliper(0.01)
             local att = r(att)
             local se = r(seatt)

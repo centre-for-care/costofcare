@@ -264,18 +264,23 @@ def table_checks(tables, estimates, panel, rows):
         record(rows, "Table S5", f"{outcome} losses average years +1 through +6, excluding onset",
                -post.mean(), post.notna().all().all() and np.allclose(-post.mean(), reported))
 
-    psm = load("S6")
-    record(rows, "Table S6", "All 28 individual matching estimates are negative", int(psm.estimate.lt(0).sum()),
-           len(psm) == 28 and psm.estimate.lt(0).all())
+    for number, baseline, significant, larger_loss in [("S6", "S3", 25, 23), ("S7", "S4", 20, 24)]:
+        psm = load(number)
+        isc = load(baseline)
+        isc["group"] = isc.intensity.str.lower().str.replace(" ", "_")
+        paired = psm.merge(isc[["group", "event_year", "estimate"]], on=["group", "event_year"],
+                           suffixes=("_psm", "_isc"), validate="one_to_one")
+        counts = (len(paired), int(paired.estimate_psm.lt(0).sum()), int(paired.p_value.lt(.05).sum()),
+                  int(paired.estimate_psm.lt(paired.estimate_isc).sum()))
+        record(rows, f"Table {number}", f"All estimates negative, {significant} significant at 5%, "
+               f"{larger_loss} more negative than Table {baseline}", counts, counts == (28, 28, significant, larger_loss))
     low = load("S7").query("group == 'low'").set_index("event_year")
     event = low.loc[5]
     significant = low.index[low.p_value.lt(.05)].tolist()
-    record(rows, "Table S7", "Low-intensity household year-five ATT −£195.02, SE £99.37, 1,416 matched treated interviews",
+    record(rows, "Table S7", "Low-intensity household year-five ATT −£102.82, SE £61.88, 4,072 matched treated interviews",
            f"{event.estimate:.2f}, SE {event.standard_error:.2f}, treated {int(event.N_treated)}, significant years {significant}",
-           round(event.estimate, 2) == -195.02 and round(event.standard_error, 2) == 99.37
-           and event.N_treated == 1416 and significant == [5])
-    record(rows, "Table S7", "Low-intensity household point estimates have both signs",
-           (low.estimate.min(), low.estimate.max()), low.estimate.min() < 0 < low.estimate.max())
+           round(event.estimate, 2) == -102.82 and round(event.standard_error, 2) == 61.88
+           and event.N_treated == 4072 and not significant)
     for number, printed in [("S8", [24.7, 49.5, 82.6, 82.6]), ("S9", [81.2, 158.4, 137.7, 149.6])]:
         pre_effects = load(number).query("event_year < 0").pivot(index="event_year", columns="group", values="estimate")
         rms = pre_effects[BANDS].pow(2).mean().pow(.5).round(1).tolist()
@@ -327,17 +332,17 @@ def matching_checks(tables, models, rows):
                f"{len(paired)} comparisons, agreement={agree}", len(paired) == 28 and agree)
     covariates = int(bands.balance_tests_below_05.gt(0).sum())
     joint = int(bands.p_balance_joint.lt(.05).sum())
-    record(rows, "PSM diagnostics", "25 of 56 comparisons show covariate imbalance, two fail the joint test",
-           (len(bands), covariates, joint), (len(bands), covariates, joint) == (56, 25, 2))
+    record(rows, "PSM diagnostics", "35 of 56 comparisons show covariate imbalance, 13 fail the joint test",
+           (len(bands), covariates, joint), (len(bands), covariates, joint) == (56, 35, 13))
     significant = bands.loc[bands.p_gamma1.lt(.05)]
     crosses = int(significant.p_gamma11_max.ge(.05).sum())
     retained = int(significant.p_gamma11_max.lt(.05).sum())
-    record(rows, "PSM diagnostics", "At Γ=1, 37 signed-rank p-values are below .05; 12 cross .05 at Γ=1.1, 25 remain below",
-           (len(significant), crosses, retained), (len(significant), crosses, retained) == (37, 12, 25))
+    record(rows, "PSM diagnostics", "At Γ=1, 54 signed-rank p-values are below .05. At Γ=1.1, 15 cross .05 and 39 remain below",
+           (len(significant), crosses, retained), (len(significant), crosses, retained) == (54, 15, 39))
     example = bands.set_index(keys).loc[("hh", "low", 5), ["p_gamma1", "p_gamma11_max"]]
     probabilities = tuple(example.round(3))
     record(rows, "PSM diagnostics", "Low-intensity household year-five signed-rank p-values at Γ=1 and upper Γ=1.1",
-           probabilities, probabilities == (.003, .108))
+           probabilities, probabilities == (0.007, 0.565))
 
 
 def baseline_weight_checks(panel, primary, rows):
