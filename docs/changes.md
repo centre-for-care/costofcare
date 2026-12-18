@@ -19,6 +19,10 @@
 
 ## Employment status in Figures S19 and S20
 
+Each carer and their donors now qualify for the same employment group using the carer's three latest pre-care interview years. Previously, the code pooled interview years across carers, so a donor's later job change could affect eligibility. All 120 event-year sample sizes are unchanged. At whole-pound precision 57 of 60 estimates changed in S19 and all 60 changed in S20. Sixteen pointwise 95% intervals in S19 and nine in S20 changed whether they include zero.
+
+At year six, previously non-employed carers providing at least 20 hours per week had an estimated monthly labour income gap of −£220 (previously +£67). For those providing fewer than 20 hours, it was −£63 (previously +£137). Both intervals exclude zero. For previously employed carers providing at least 20 hours, the year-six intervals now include zero for both labour and household income. The baseline fits and tables are unchanged by this correction.
+
 Both figures use up to nine donors per fit. The search includes the carer as the tenth record (`k_n=10`). Both classify carers using the three latest observed pre-care interviews. S19 fits gross labour income. S20 fits gross unequivalised household income. Both omit the binary employment indicator and long-term illness from matching. [Model details](../src/stage_3_synthetic_controls/)
 
 Removing long-term illness from S20 increased the sample from 5,488 to 5,538 carers. Of the 60 monthly gap estimates, 50 changed and 45 changed when rounded to the nearest pound. The largest change was £19.38 in panel d at year +6. All 60 pointwise 95% intervals retained their previous inclusion or exclusion of zero. S19 and the tables were unchanged.

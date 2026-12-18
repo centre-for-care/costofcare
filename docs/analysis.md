@@ -76,16 +76,16 @@ To redraw particular figures or tables from the terminal, run the notebook with 
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables 2 S11
 ```
 
-Refit S3–S6 if your existing estimates use interviews before year −8. Also refit any earlier models that used net income for S5, S6 or S20, or included long-term illness in S20. The intermediate filenames are unchanged. A full `./run.sh` run refits them automatically. To update these outputs from an existing prepared panel, run
+Refit S19 and S20 if donor employment was assessed outside the carer's three latest pre-care interview years. Refit S3–S6 if your existing estimates use interviews before year −8. Also refit any earlier models that used net income for S5, S6 or S20, or included long-term illness in S20. The intermediate filenames are unchanged. A full `./run.sh` run refits them automatically. To update these outputs from an existing prepared panel, run
 
 ```bash
 for family in pooled upper_hours setting; do
     .venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family "$family" \
         --root outputs/refit --output-dir outputs/refit/data/estimates
 done
-.venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family employment --outcome hh_inc_deflated_raw \
+.venv/bin/python src/stage_3_synthetic_controls/fit_effects.py --family employment \
     --root outputs/refit --output-dir outputs/refit/data/estimates
-.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S3 S4 S5 S6 S20
+.venv/bin/python src/run_notebook.py src/stage_5_figures/make_figures.ipynb --figures S3 S4 S5 S6 S19 S20
 .venv/bin/python src/run_notebook.py src/stage_6_tables/make_tables.ipynb --tables S1 S2
 ```
 
@@ -104,7 +104,7 @@ The release writes `si_figure_5.pdf` and `si_figure_6.pdf`. The manuscript uses 
 | S21 and S22 | Select carers reporting care at the first three or five successive observed interviews from onset, allowing missed waves between reports. Use baseline pre-care eligibility. Omit trajectories, gaps and intervals for group-years with no positive total survey weight. S22b starts at −6 because both interviews at −7 had zero weight. |
 | S17 | Reassign treatment to each member of the original matched set in turn. Fit weights using the remaining members, then average placebo gaps within sets and across carers. |
 | S18 | Resample never-carer respondent histories and assign placebo care on observed high-intensity carers’ interview schedules. Select nine donor records per placebo case, refit their weights and compare the 500 simulated event-year trajectories with the observed high-intensity individual-income series from Figure 3. |
-| S19 | Group 5,555 carers by employment status in the three latest pre-care interviews, allowing gaps. The latest status must be recorded and earlier recorded statuses must agree. Fit gross monthly labour income using the baseline window and weighting rule. The three interviews define the employment group only. |
+| S19 | Group 5,555 carers by employment status in the three latest pre-care interviews, allowing gaps. Require donors to match the carer's group in those same survey years. For both, the latest status must be recorded and earlier recorded statuses must agree. Fit gross monthly labour income using the baseline window and weighting rule. |
 | S20 | Group 5,538 carers by pre-care employment status using the same rule as S19. Each carer contributes to one group. Fit gross monthly household income without equivalisation, as in the household baseline. As in S19, omit employment and long-term illness from matching and fit penalised weights for up to nine donors using observed years −8 to −1. |
 | S23 and Tables S6–S10 | Fit probit propensity scores, match interviews by nearest neighbour, and fit eight doubly robust difference-in-differences models in Stata. Export the effects, standard errors, sample sizes and joint pre-trend tests. Rerun post-match balance tests and Rosenbaum bounds for the matching claims in the supplement. |
 | Table S1 | Build the variable dictionary after checking the variable labels in both wave-a files. |

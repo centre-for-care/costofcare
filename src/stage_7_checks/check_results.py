@@ -59,12 +59,14 @@ def event_checks(tables, rows):
         ("S21", "ind", "hi3pt"): {2: (-224,)}, ("S21", "ind", "li3pt"): {2: (-123,)},
         ("S22", "ind", "hi5pt"): {2: (-372,)}, ("S22", "ind", "li5pt"): {2: (-179,)},
         ("S22", "hh", "li5pt"): {2: (-246, -419, -70)},
-        ("S19", "ind", "high_emp"): {6: (-259, -534, -4, 60)},
-        ("S19", "ind", "low_emp"): {6: (-512, -603, -430, 815)},
-        ("S19", "ind", "high_semp"): {0: (-221, -515, 8, 17), 3: (-336, -690, 26, 8)},
-        ("S19", "ind", "low_semp"): {-2: (105, 22, 193, 241), 6: (-239, -428, -19, 68)},
-        ("S20", HOUSEHOLD, "high_emp"): {6: (-779, -1668, -150, 59)},
-        ("S20", HOUSEHOLD, "low_emp"): {6: (-653, -801, -508, 812)},
+        ("S19", "ind", "high_unemp"): {6: (-220, -476, -28, 93)},
+        ("S19", "ind", "low_unemp"): {6: (-63, -115, -14, 548)},
+        ("S19", "ind", "high_emp"): {6: (-24, -285, 282, 60)},
+        ("S19", "ind", "low_emp"): {6: (-211, -291, -130, 815)},
+        ("S19", "ind", "high_semp"): {0: (-278, -617, -11, 17), 3: (-264, -512, -5, 8)},
+        ("S19", "ind", "low_semp"): {-2: (77, 12, 152, 241), 6: (-123, -338, 120, 68)},
+        ("S20", HOUSEHOLD, "high_emp"): {6: (-592, -1504, 51, 59)},
+        ("S20", HOUSEHOLD, "low_emp"): {6: (-337, -474, -198, 812)},
     }
     for (fig, outcome, group), years in claims.items():
         for year, expected in years.items():
@@ -75,23 +77,23 @@ def event_checks(tables, rows):
 
     # Check selected seeded bounds to the penny.
     for figure, outcome, group, year, expected in [
-        ("S19", "ind", "high_emp", 6, (-534.07, -3.98)),
-        ("S19", "ind", "high_semp", 3, (-689.58, 25.55)),
-        ("S19", "ind", "high_semp", 0, (-515.11, 8.28)),
-        ("S19", "ind", "low_semp", 6, (-427.82, -19.05)),
-        ("S19", "ind", "low_semp", -2, (21.57, 193.34)),
-        ("S19", "ind", "low_unemp", -3, (-0.41, 12.51)),
-        ("S20", HOUSEHOLD, "high_unemp", 1, (-40.46, 174.77)),
+        ("S19", "ind", "high_emp", 6, (-285.45, 281.84)),
+        ("S19", "ind", "high_semp", 3, (-511.50, -5.43)),
+        ("S19", "ind", "high_semp", 0, (-617.23, -11.13)),
+        ("S19", "ind", "low_semp", 6, (-337.61, 119.93)),
+        ("S19", "ind", "low_semp", -2, (11.63, 151.61)),
+        ("S19", "ind", "low_unemp", -3, (1.62, 13.61)),
+        ("S20", HOUSEHOLD, "high_unemp", 1, (-29.55, 174.30)),
     ]:
         bounds = indexed.loc[(figure, outcome, group, year), ["low_ci", "high_ci"]]
         actual = tuple(pd.to_numeric(bounds).round(2))
         record(rows, f"Figure {figure}", f"{group}, year {year}, seeded 95% interval",
                actual, actual == expected)
-    not_employed = effects.query("figure == 'S19' and outcome == 'ind' and group == 'low_unemp'").set_index("event_year").sort_index()
-    record(rows, "Figure S19", "Previously non-employed carers providing 0–19 hours have positive gaps throughout. Only the year −3 interval includes zero.",
-           not_employed.estimate.loc[-3], round(not_employed.estimate.loc[-3], 2) == 5.29
-           and not_employed.index.tolist() == list(range(-3, 7)) and not_employed.estimate.gt(0).all()
-           and not_employed.index[not_employed.low_ci.le(0)].tolist() == [-3])
+    low_unemp = effects.query("figure == 'S19' and group == 'low_unemp'").set_index("event_year").sort_index()
+    below = low_unemp.index[low_unemp.high_ci.lt(0)].tolist()
+    above = low_unemp.index[low_unemp.low_ci.gt(0)].tolist()
+    record(rows, "Figure S19", "Previously non-employed, under 20 hours: intervals below and above zero",
+           (below, above), below == [2, 3, 5, 6] and above == [-3, -2, -1])
 
     # Historical file names do not always identify the income measured. Check the
     # panel-level definitions that accompany the plotted estimates.
@@ -130,6 +132,12 @@ def event_checks(tables, rows):
     check("S13", "High intensity, youngest, household year three includes zero", "outcome == 'hh' and group == 'high_25' and event_year == 3", 1, 1)
     check("S15", "50+ hours, year two household interval includes zero", "panel == 'e' and event_year == 2", 1, 1)
     check("S16", "50+ hours, year two household interval includes zero", "panel == 'e' and event_year == 2", 1, 1)
+    check("S19", "Previously employed, 20+ hours: interval excludes zero at onset",
+          "group == 'high_emp' and event_year == 0", 0, 1)
+    check("S19", "Previously employed, 20+ hours: all six follow-up intervals include zero",
+          "group == 'high_emp' and event_year > 0", 6, 6)
+    check("S20", "Previously employed, 20+ hours: year six interval includes zero",
+          "group == 'high_emp' and event_year == 6", 1, 1)
     check("S21", "Three-report household intervals all include zero in year two", "outcome == 'hh' and event_year == 2", 4, 4)
     check("S22", "Five-report household intervals include zero except the low group in year two", "outcome == 'hh' and group != 'li5pt' and event_year == 2", 3, 3)
     for figure, expected_count in [("3", 120), ("4", 60)]:
@@ -147,7 +155,10 @@ def event_checks(tables, rows):
         ("S16", "50+ hours, labour income below synthetic from onset", "panel == 'a' and event_year >= 0", "estimate < 0", 7),
         ("S16", "Year six has 17 observations in each 20+ hour panel", "panel in ['a','b','e','f'] and event_year == 6", "n == 17", 4),
         ("S19", "Previously employed lower throughout", "group in ['high_emp','low_emp'] and event_year >= 0", "estimate < 0", 14),
-        ("S19", "Previously non-employed higher throughout", "group in ['high_unemp','low_unemp'] and event_year >= 0", "estimate > 0", 14),
+        ("S19", "Previously non-employed, 20+ hours: intervals below zero from onset",
+         "group == 'high_unemp' and event_year >= 0", "high_ci < 0", 7),
+        ("S19", "Previously employed, under 20 hours: intervals below zero from onset",
+         "group == 'low_emp' and event_year >= 0", "high_ci < 0", 7),
     ]:
         subset = effects.loc[effects.figure.eq(fig)].query(query)
         count = len(subset.query(direction))

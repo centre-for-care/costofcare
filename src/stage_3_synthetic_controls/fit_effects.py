@@ -7,9 +7,10 @@ Every model ranks donors and fits weights using observed event years -8 to -1.
 For S3, S4 and S8 the household outcome is gross income and eligibility requires
 complete equivalised income histories. S5 and S6 use gross labour income and gross
 unequivalised household income. S19 and S20 group carers using their three
-latest pre-care interviews. S19 fits gross labour income. S20 fits gross
-unequivalised household income. Both omit employment and long-term illness from
-matching and use baseline penalised weights with up to nine donors.
+latest pre-care interviews. Donors must qualify in those same survey years.
+S19 fits gross labour income. S20 fits gross unequivalised household income.
+Both omit employment and long-term illness from the distance calculation
+and use baseline penalised weights with up to nine donors.
 """
 import argparse
 from collections import Counter
@@ -44,6 +45,7 @@ HOUSEHOLD_VARIANTS = {
 PREDICTORS = ("dvage", "mastat_recoded", "sex_recoded", "employed_num", "hhsize",
               "asian", "black", "mixed", "other", "low", "middle")
 FOUR_BANDS = {"0-4": "li", "5-19": "mli", "20-49": "mhi", "50+": "hi"}
+EMPLOYMENT_LABELS = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}
 FAMILIES = ("baseline", "sex", "ethnicity", "age", "pooled", "upper_hours",
             "setting", "employment", "health", "equivalised")
 
@@ -103,8 +105,8 @@ def models():
 
 
 def employment_cohorts(treated, controls, group, *, by_interview=False):
-    """Use stable pre-care groups for S19 and S20. Interview-level grouping is diagnostic only."""
-    label = {"emp": "employed", "unemp": "unemployed", "semp": "self-employed"}[group]
+    """Classify carers here. Donor eligibility depends on each carer's interview years."""
+    label = EMPLOYMENT_LABELS[group]
     if by_interview:
         return treated.loc[treated.employed_3.eq(label)], controls.loc[controls.employed_3.eq(label)]
     pre = treated.loc[treated.reindex_year.lt(0)].sort_values(
@@ -117,15 +119,7 @@ def employment_cohorts(treated, controls, group, *, by_interview=False):
     pre = pre.loc[pre.pidp.isin(stable.index[stable])]
     last_pre = pre.drop_duplicates("pidp")
     ids = last_pre.loc[last_pre.employed_3.eq(label), "pidp"]
-    windows = set(pre.groupby("pidp").year.agg(frozenset))
-    union = set().union(*windows)
-    considered = controls.loc[controls.year.isin(union)]
-    grouped = considered.groupby("pidp")
-    # The preparation notebook reads the first row even when its status is missing.
-    stable = grouped.employed_3.nunique().eq(1) & grouped.employed_3.first(skipna=False).eq(label)
-    donor_years = considered.loc[considered.pidp.isin(stable.index[stable])].groupby("pidp").year.agg(frozenset)
-    donors = [pid for pid, years in donor_years.items() if any(w <= years for w in windows)]
-    return treated.loc[treated.pidp.isin(ids)], controls.loc[controls.pidp.isin(donors)]
+    return treated.loc[treated.pidp.isin(ids)], controls
 
 
 def select_panel(data, model):
@@ -176,33 +170,53 @@ def select_panel(data, model):
 class DonorPanel:
     """Calendar-year donor matrices reused by carers observed in the same waves."""
 
-    def __init__(self, controls, features):
+    def __init__(self, controls, features, *, employment_group=None):
         self.features = features
-        wide = controls.dropna(subset=["year"]).set_index(["pidp", "year"])[features].unstack("year")
+        interviews = controls.dropna(subset=["year"]).set_index(["pidp", "year"])
+        wide = interviews[features].unstack("year")
         years = sorted(wide.columns.get_level_values("year").unique())
         self.year_index = pd.Index(years)
         self.ids = wide.index.to_numpy()
         self.data = wide.reindex(columns=pd.MultiIndex.from_product([features, years])).to_numpy(
             dtype=float).reshape(len(wide), len(features), len(years))
         self.complete = np.isfinite(self.data).all(axis=1)
+        self.status_matches = None
+        if employment_group is not None:
+            status = interviews.employed_3.unstack("year").reindex(index=wide.index, columns=self.year_index)
+            self.status_matches = status.eq(EMPLOYMENT_LABELS[employment_group]).fillna(False).to_numpy(dtype=bool)
+            self.status_compatible = self.status_matches | status.isna().to_numpy()
 
     @lru_cache(maxsize=64)
-    def available(self, calendar_years):
+    def available(self, calendar_years, employment_years=()):
         years = self.year_index.get_indexer(calendar_years)
         if (years < 0).any():
             return np.array([], dtype=int)
-        return np.flatnonzero(self.complete[:, years].all(axis=1))
+        eligible = self.complete[:, years].all(axis=1)
+        if self.status_matches is not None:
+            # As for carers, the latest status must match. Earlier missing statuses are allowed.
+            if len(employment_years) != 3 or not set(employment_years).issubset(calendar_years):
+                raise ValueError("Employment matching requires three of the carer's interview years")
+            first, second, last = self.year_index.get_indexer(employment_years)
+            eligible &= (self.status_matches[:, last] & self.status_compatible[:, first]
+                         & self.status_compatible[:, second])
+        return np.flatnonzero(eligible)
 
     @lru_cache(maxsize=24)
-    def predictors(self, calendar_years, pre_years):
-        ids = self.available(calendar_years)
+    def predictors(self, calendar_years, pre_years, employment_years=()):
+        ids = self.available(calendar_years, employment_years)
         pos = self.year_index.get_indexer(pre_years)
         return self.data[ids[:, None, None], np.arange(len(self.features))[None, :, None],
                          pos[None, None, :]].reshape(len(ids), -1)
 
     def nearest(self, case, onset, window, limit):
         years = case.year.to_numpy(dtype=int)
-        ids = self.available(tuple(years))
+        # Classify both sides on the same three interviews, before applying the fitting window.
+        employment_years = ()
+        if self.status_matches is not None:
+            employment_years = tuple(years[years < onset][-3:])
+            if len(employment_years) < 3:
+                return None
+        ids = self.available(tuple(years), employment_years)
         if len(ids) < 2:
             return None
         # Check donor coverage over the full history, then restrict matching and fitting.
@@ -214,7 +228,7 @@ class DonorPanel:
         if not np.isfinite(data).all():
             return None
         calendar = self.year_index.get_indexer(years)
-        x = self.predictors(tuple(years), tuple(years[pre]))
+        x = self.predictors(tuple(years), tuple(years[pre]), employment_years)
         target = data[:, pre].ravel()
         nearby = nearest_controls(x, target, limit)
         if nearby is None:
@@ -282,35 +296,34 @@ def fit_model(data, model, output, seed, draws, *, employment_by_interview=False
             totals = weight_totals.setdefault(group, Counter())
             totals.update({t: w for t, w in zip(events, survey_weights, strict=True) if np.isfinite(w)})
 
-    by_employment_band = ("high", "low") if model.family == "employment" else (None,)
-    for employment_band in by_employment_band:
-        cases, donor_rows = treated, controls
-        if employment_band:
-            cases = cases.loc[cases.pidp.isin(bands.index[bands.eq(employment_band)])]
-            cases, donor_rows = employment_cohorts(cases, controls, model.subgroup, by_interview=employment_by_interview)
-        pool = DonorPanel(donor_rows, features)
-        for i,(pid, case) in enumerate(cases.groupby("pidp", sort=False)):
-            case = case.dropna(subset=["year"]).sort_values("year")
-            if len(case) < 5:
-                continue
-            onset = int(case.year_treated.iloc[0])
-            selection = pool.nearest(case, onset, model.window, NEIGHBOUR_RECORDS)
-            if selection is None:
-                continue
-            values, events = selection
-            weight = case.set_index("year").weight_yearx.reindex(events+onset).to_numpy(dtype=float)
-            baseline = model.family == "baseline"
-            out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
-                           draws if baseline or model.labour_employment else 0,
-                           np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
-            suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
-            add_case(suffix, pid, events, out, weight if model.family == "age" else None)
-            if baseline and model.outcome != SHARE:
-                for restriction, keys in robustness_samples(case, onset, events):
-                    # Duration groups can lose all positive weight at an early event year (S22b).
-                    add_case(suffix + restriction, pid, events, {k: out[k] for k in keys}, weight)
-        pool.available.cache_clear()
-        pool.predictors.cache_clear()
+    employment_group = None
+    if model.family == "employment":
+        treated, controls = employment_cohorts(treated, controls, model.subgroup, by_interview=employment_by_interview)
+        if not employment_by_interview:
+            employment_group = model.subgroup
+    pool = DonorPanel(controls, features, employment_group=employment_group)
+    for pid, case in treated.groupby("pidp", sort=False):
+        case = case.dropna(subset=["year"]).sort_values("year")
+        if len(case) < 5:
+            continue
+        onset = int(case.year_treated.iloc[0])
+        selection = pool.nearest(case, onset, model.window, NEIGHBOUR_RECORDS)
+        if selection is None:
+            continue
+        values, events = selection
+        weight = case.set_index("year").weight_yearx.reindex(events+onset).to_numpy(dtype=float)
+        baseline = model.family == "baseline"
+        out = fit_case(values, events, weight, target_index, baseline and model.outcome != SHARE,
+                       draws if baseline or model.labour_employment else 0,
+                       np.random.default_rng(np.random.SeedSequence([seed, int(pid)])))
+        suffix = bands.loc[pid] + ("_" + model.subgroup if model.subgroup else "")
+        add_case(suffix, pid, events, out, weight if model.family == "age" else None)
+        if baseline and model.outcome != SHARE:
+            for restriction, keys in robustness_samples(case, onset, events):
+                # Duration groups can lose all positive weight at an early event year (S22b).
+                add_case(suffix + restriction, pid, events, {k: out[k] for k in keys}, weight)
+    pool.available.cache_clear()
+    pool.predictors.cache_clear()
     if not records:
         raise ValueError(f"No estimable {model.family} cases for {model.source_outcome} {model.subgroup}."
                          " Check the source outcome and cohort coverage.")

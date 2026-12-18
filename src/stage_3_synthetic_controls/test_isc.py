@@ -142,6 +142,39 @@ class EmploymentModelTest(unittest.TestCase):
         self.assertEqual(before.year.tolist(), [2009, 2011, 2013, 2014, 2015])
         self.assertEqual(current.year.tolist(), [2009, 2011, 2013, 2014])
 
+    def test_donors_are_classified_in_each_carers_three_pre_care_years(self):
+        # Identical interview schedules, different onset years. The first carer's
+        # follow-up is part of the second carer's employment history.
+        years = np.array([2009, 2011, 2013, 2014, 2016, 2017])
+        ids = np.repeat(np.arange(15), len(years))
+        dates = np.tile(years, 15)
+        onset = np.where(ids == 0, 2014, 2017)
+        frame = pd.DataFrame({
+            "pidp": ids, "year": dates, "year_treated": onset,
+            "reindex_year": dates - onset, "year_treat_reindex": np.where(ids == 0, 4, 6),
+            "ever_treated": ids < 2, "aidhrs_recoded_4": "20-49", "weight_yearx": 1.,
+            "employed_3": "employed", INDIVIDUAL: ids + 100., HOUSEHOLD: ids + 200.,
+            **{key: 0. for key in fit_effects.PREDICTORS},
+        })
+        # Donors 2 and 3 change at or after the first onset. Donor 4 differs
+        # only in a year before the second carer's three-interview window.
+        frame.loc[((ids == 2) & (dates == 2014)) | ((ids == 3) & (dates == 2016))
+                  | ((ids == 4) & (dates == 2009)), "employed_3"] = "unemployed"
+        # Missing at the latest interview for carer 0, but earlier for carer 1.
+        frame.loc[(ids == 5) & (dates == 2013), "employed_3"] = None
+        for outcome in (INDIVIDUAL, HOUSEHOLD):
+            with (
+                self.subTest(outcome=outcome),
+                patch.object(fit_effects, "fit_case", wraps=fit_effects.fit_case) as fit,
+                patch.object(fit_effects, "write_fits"),
+            ):
+                fit_effects.fit_model(frame, Model("employment", outcome, "emp"), Path(), 2021, 0)
+                self.assertEqual(fit.call_count, 2)
+                for call, expected in zip(fit.call_args_list, ([2, 3], [4, 5]), strict=True):
+                    values, _, _, target = call.args[:4]
+                    actual = values[1:, target, 0] - frame[outcome].iloc[0]
+                    np.testing.assert_array_equal(actual, [*expected, *range(6, 13)])
+
 
 class RobustnessSampleTest(unittest.TestCase):
     def samples(self, times, care):
