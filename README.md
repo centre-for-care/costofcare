@@ -1,4 +1,6 @@
-<img src="assets/figure_1.png" width="760" alt="Figure 1. Survey waves are aligned to the first report of care. Up to nine eligible donors are selected and weighted to match the carer’s pre-care income. The post-onset gap compares the carer’s income with that of the weighted donors." />
+<p align="center">
+  <img src="assets/figure_1.png" width="760" alt="Figure 1. Survey years are aligned to the first report of care. Up to nine donors are selected using pre-care outcomes and covariates. The gap compares the carer’s monthly income with the weighted income of those donors." />
+</p>
 
 # Cost of Care
 
@@ -42,7 +44,7 @@ To inspect plotted values, open `outputs/estimates/figure_data_index.csv` and lo
 
 ## Income effects
 
-We define year 0 as the interview when care is first reported. The main income penalty averages years +1 through +6 and uses mean income from years −8 through 0 as its denominator. For carers who provide at least 50 hours a week at onset, monthly individual labour income averages £162 below that of their synthetic controls (45% of baseline income). Monthly household income averages £233 below (12%). [Study](https://arxiv.org/abs/2411.10314) · [Methods and uncertainty](docs/analysis.md#estimation)
+We define year 0 as the interview when care is first reported. The main income penalty averages years +1 through +6 and uses mean income from years −8 through 0 as its denominator. For carers providing at least 50 hours a week at onset, the mean interview-weighted monthly gaps relative to their synthetic controls are −£162 for individual labour income and −£233 for household income. These shortfalls represent 45% and 12% of the respective reference incomes. [Study](https://arxiv.org/abs/2411.10314) · [Methods and uncertainty](docs/analysis.md#estimation)
 
 ## Software
 
